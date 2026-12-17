@@ -384,12 +384,56 @@ async function proxy(req, res, target) {
   src.pipe(res);
 }
 
+/* ---------- Advanced mode: Scramjet service-worker proxy + Wisp relay ---------- */
+// Scramjet runs in the visitor's browser and sends traffic through a Wisp WebSocket on this
+// server. It handles complex apps (Xbox Cloud Gaming, GeForce NOW) that page rewriting can't.
+const NM = path.join(__dirname, 'node_modules', '@mercuryworkshop');
+const ASSET_DIRS = {
+  '/scramjet/': path.join(NM, 'scramjet', 'dist'),
+  '/controller/': path.join(NM, 'scramjet-controller', 'dist'),
+  '/libcurl/': path.join(NM, 'libcurl-transport', 'dist'),
+};
+let wisp = null;
+try {
+  wisp = require('@mercuryworkshop/wisp-js/server').server;
+  const wl = require('@mercuryworkshop/wisp-js/server').logging; wl.set_level(wl.WARN);
+  Object.assign(wisp.options, { allow_udp_streams: false, allow_private_ips: false, allow_loopback_ips: false, stream_limit_total: 400 });
+} catch { wisp = null; }
+const ADVANCED = !!wisp && Object.values(ASSET_DIRS).every(d => fs.existsSync(d));
+const assetCache = new Map();
+const MIME = { '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.wasm': 'application/wasm', '.map': 'application/json' };
+function serveAsset(req, res, dir, name) {
+  if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return false;
+  const file = path.join(dir, name);
+  let a = assetCache.get(file);
+  if (!a) {
+    if (!fs.existsSync(file)) return false;
+    const raw = fs.readFileSync(file);
+    a = { raw, gz: zlib.gzipSync(raw, { level: 9 }), type: MIME[path.extname(name)] || 'application/octet-stream',
+      etag: '"' + require('crypto').createHash('sha1').update(raw).digest('base64url').slice(0, 16) + '"' };
+    assetCache.set(file, a);
+  }
+  // no-cache + ETag: browsers keep their copy but check it's current, so updates reach everyone at once.
+  if (req.headers['if-none-match'] === a.etag) { res.writeHead(304, { etag: a.etag, 'cache-control': 'no-cache' }); return res.end(), true; }
+  const gz = gzipOK(req);
+  res.writeHead(200, { 'content-type': a.type, 'cache-control': 'no-cache', etag: a.etag, vary: 'Accept-Encoding',
+    'content-length': (gz ? a.gz : a.raw).length, ...(gz ? { 'content-encoding': 'gzip' } : {}) });
+  res.end(req.method === 'HEAD' ? undefined : gz ? a.gz : a.raw);
+  return true;
+}
+const SW_JS = `importScripts("/controller/controller.sw.js");
+addEventListener("fetch", e => { if ($scramjetController.shouldRoute(e)) e.respondWith($scramjetController.route(e)); });
+`;
+const wispOpen = new Map();
+const WISP_PER_IP = +process.env.WISP_PER_IP || 12;
+function clientIP(req) { return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); }
+
 /* ---------- rate limit (keeps an open proxy from being overloaded) ---------- */
 const RATE = +process.env.RATE_LIMIT || 900;          // proxied requests per visitor per minute
 const hits = new Map();
 setInterval(() => hits.clear(), 60000).unref();
 function limited(req) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const ip = clientIP(req);
   const n = (hits.get(ip) || 0) + 1;
   hits.set(ip, n);
   return n > RATE;
@@ -408,7 +452,7 @@ const server = http.createServer(async (req, res) => {
       return await proxy(req, res, u.slice(3));
     }
     if (u === '/nimbus-proxy/status') {
-      return send(res, 200, JSON.stringify(unlocked(req) ? { ok: true, prefix: PREFIX } : { ok: false, locked: true }), 'application/json');
+      return send(res, 200, JSON.stringify(unlocked(req) ? { ok: true, prefix: PREFIX, advanced: ADVANCED } : { ok: false, locked: true }), 'application/json');
     }
     if (u === '/nimbus-proxy/unlock' && req.method === 'POST') {
       let body = '';
@@ -431,6 +475,11 @@ const server = http.createServer(async (req, res) => {
       return res.end(gz ? pageGz : page);
     }
     if (u === '/favicon.ico') return send(res, 204, '');
+    if (ADVANCED) {
+      if (u === '/sw.js') return send(res, 200, SW_JS, 'application/javascript; charset=utf-8', { 'cache-control': 'no-cache' });
+      const q = u.split('?')[0];
+      for (const pre in ASSET_DIRS) if (q.startsWith(pre) && serveAsset(req, res, ASSET_DIRS[pre], q.slice(pre.length))) return;
+    }
     // A proxied page asked for "/something" — send it to the site it came from.
     const ref = realFromReferer(req);
     if (ref) {
@@ -443,8 +492,17 @@ const server = http.createServer(async (req, res) => {
     else res.destroy();
   }
 });
+server.on('upgrade', (req, socket, head) => {
+  if (!ADVANCED || !req.url.startsWith('/wisp/') || !unlocked(req)) return socket.destroy();
+  const ip = clientIP(req), n = wispOpen.get(ip) || 0;
+  if (n >= WISP_PER_IP) return socket.destroy();
+  wispOpen.set(ip, n + 1);
+  socket.once('close', () => { const m = (wispOpen.get(ip) || 1) - 1; if (m > 0) wispOpen.set(ip, m); else wispOpen.delete(ip); });
+  try { wisp.routeRequest(req, socket, head); } catch { socket.destroy(); }
+});
 server.keepAliveTimeout = 65000;
 server.listen(PORT, () => {
   console.log(`Nimbus OS is running at http://localhost:${PORT}`);
+  console.log(ADVANCED ? 'Advanced mode (Scramjet) is ready.' : 'Advanced mode is off — run "npm install" to enable it.');
   if (KEY) console.log('Access key is ON — the Browser app will ask for it once per device.');
 });

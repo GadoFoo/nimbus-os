@@ -1,6 +1,6 @@
 {
   "name": "nimbus-os",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A lightweight Windows 10-style web desktop with games, files and a built-in web proxy.",
   "main": "server.js",
   "scripts": {
@@ -9,5 +9,11 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "MIT"
+  "dependencies": {
+    "@mercuryworkshop/libcurl-transport": "2.0.6",
+    "@mercuryworkshop/scramjet": "3.0.0-alpha.1",
+    "@mercuryworkshop/scramjet-controller": "0.2.0-alpha.1",
+    "@mercuryworkshop/wisp-js": "0.5.4"
+  },
+  "license": "AGPL-3.0-only"
 }

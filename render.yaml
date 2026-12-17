@@ -3,6 +3,6 @@ services:
     name: nimbus-os
     runtime: node
     plan: free
-    buildCommand: echo "No build step"
+    buildCommand: npm install --omit=dev
     startCommand: node server.js
     healthCheckPath: /nimbus-proxy/status

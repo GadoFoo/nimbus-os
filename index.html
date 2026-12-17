@@ -203,6 +203,7 @@ body:not(.noanim) .sw i{transition:left .12s}
 .chip{border:1px solid #dadce0;border-radius:16px;padding:6px 14px;background:#fff;color:#333}
 .chip:hover{background:#f1f3f4}
 .note{color:#666;font-size:13px;margin-top:18px;max-width:480px}
+.lnk{background:none;border:0;padding:0;font:inherit;color:var(--acc);text-decoration:underline;cursor:pointer}
 .bk{background:#fff}
 .bk h2{font-weight:400;font-size:22px;margin:0 0 6px}
 .bk p{max-width:440px;margin:0 0 16px;color:#444}
@@ -263,10 +264,23 @@ body:not(.noanim) .sw i{transition:left .12s}
 .cgg:hover{outline-color:#3fbf7f}
 .cga{aspect-ratio:16/10;display:flex;align-items:flex-end;padding:10px 12px;background:radial-gradient(90% 80% at 80% 10%,rgba(255,255,255,.18),transparent 60%),linear-gradient(140deg,var(--a),var(--b))}
 .cga b{font-size:17px;line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.cga{position:relative}.cga img{position:absolute;left:50%;top:42%;width:38%;max-width:84px;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18%;box-shadow:0 6px 18px rgba(0,0,0,.55);object-fit:cover;background:#0003}
+.cgp{display:flex;flex-direction:column;height:100%;background:#000}.cgp[hidden]{display:none}
+.cgpb{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#0b1118;border-bottom:1px solid #1e2a38}.cgpb button{background:#151e29;color:#fff;padding:6px 12px;font-size:13px}.cgpb button:hover{background:#1e2a38}
+.cgpt{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
+.cgpv{position:relative;flex:1;min-height:0}.cgpv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.cgcover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(60% 60% at 50% 40%,#123526,#05080c);z-index:2;color:#cfe;text-align:center;padding:20px}
+.cgcover[hidden]{display:none}.cgcover img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px #000a}
+.cgcover i{width:34px;height:34px;border:3px solid #ffffff30;border-top-color:#3fbf7f;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .cgm{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:12.5px;color:#a9b6c4}
 .cgm i{font-style:normal}.cgm em{font-style:normal;background:#107c10;color:#fff;padding:1px 6px;font-size:11.5px}
 .cgm u{text-decoration:none;margin-left:auto;color:#7fe0a8;font-weight:600}
 .cgn2{color:#8b9aa8;font-size:13px;padding:4px 22px 20px;margin:0}
+.cgsec{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 22px 0}.cgsec h2{margin:0;font-size:18px;font-weight:400}.cgsec span{color:#8b9aa8;font-size:13px}
+.gfn{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:12px 22px 4px;padding:16px 18px;background:linear-gradient(110deg,#1d3b12,#11161d 75%);outline:1px solid #2c4a1d}
+.gfn b{font-size:17px;font-weight:600}.gfn p{margin:2px 0 0;color:#b8c6d2;font-size:13px;max-width:520px}.gfn .grow{flex:1;min-width:220px}
+.gfnbtn{background:#76b900;color:#0b1118;border:0;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}.gfnbtn:hover{background:#8bd400}
 body:not(.noanim) .cgg{transition:transform .16s cubic-bezier(.2,.8,.2,1),outline-color .15s;animation:tilein .34s cubic-bezier(.1,.9,.2,1) backwards;animation-delay:calc(var(--i,0)*22ms)}
 body:not(.noanim) .cgg:hover{transform:translateY(-3px)}
 body:not(.noanim) .cgg:active{transform:scale(.97)}
@@ -897,6 +911,7 @@ ctx.addEventListener('click',e=>{const c=e.target.closest('[data-c]')?.dataset.c
  else if(c=='pic')pick('image/*').then(f=>f[0]&&setWallpaper(f[0]));
  else if(c=='up')pick('',true).then(f=>f.length&&saveFiles(f));
  else if(c=='dl')openApp('dl');
+ else if(c=='sv'&&ctxSave){const it=ctxSave[+e.target.closest('[data-k]').dataset.k];if(it){if(/^(blob|data):/i.test(it[1]))fetch(it[1]).then(r=>r.blob()).then(bl=>saveBlob(bl,'')).catch(()=>{});else downloadToNimbus(it[1],'')}}
  else if(c=='note')openApp('notepad');else if(c=='games')openApp('games');
  else if(c=='perf')openApp('settings','perf');else if(c=='pers')openApp('settings','pers');
  else if(c=='ref'){icons.style.opacity=.4;setTimeout(()=>icons.style.opacity='',90)}
@@ -936,10 +951,62 @@ document.addEventListener('securitypolicyviolation',e=>{if(!PROXY&&/frame|child/
 function checkProxy(){
  if(!/^https?:$/.test(location.protocol))return Promise.resolve();
  return fetch('nimbus-proxy/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
-  if(d&&d.ok&&typeof d.prefix=='string'){PROXY=d.prefix;PROXY_LOCKED=false}else if(d&&d.locked)PROXY_LOCKED=true;
+  if(d&&d.ok&&typeof d.prefix=='string'){PROXY=d.prefix;PROXY_LOCKED=false;ADV=!!d.advanced&&'serviceWorker' in navigator&&isSecureContext}else if(d&&d.locked)PROXY_LOCKED=true;
   browsers.forEach(f=>f());
  }).catch(()=>{});
 }
+/* Fast engine: Scramjet runs in this page + a service worker and tunnels traffic to the server over a WebSocket (Wisp).
+   It runs complex web apps (like Xbox Cloud Gaming) that the classic rewriting proxy can't. Loaded only when first needed. */
+let ADV=false,SJ=null,SJP=null;
+const useFast=()=>ADV&&localStorage.getItem('nimbus.engine')!=='classic';
+const FILEX=/\.(zip|rar|7z|tar|gz|exe|msi|dmg|pkg|deb|apk|iso|pdf|docx?|xlsx?|pptx?|csv|mp3|wav|flac|mp4|mkv|mov|avi|torrent)$/i;
+function addScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+src));document.head.append(s)})}
+function startFast(){
+ if(SJP)return SJP;
+ SJP=(async()=>{
+  const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
+  await Promise.all([addScript('/scramjet/scramjet.js').then(()=>addScript('/controller/controller.api.js')),addScript('/libcurl/index.js')]);
+  await navigator.serviceWorker.ready;
+  const ws=(location.protocol=='https:'?'wss://':'ws://')+location.host+'/wisp/';
+  const c=new $scramjetController.Controller({serviceworker:navigator.serviceWorker.controller||reg.active,transport:new LibcurlTransport.LibcurlClient({websocket:ws,wisp:ws})});
+  await Promise.race([c.wait(),new Promise((_,no)=>setTimeout(()=>no(new Error('Fast engine timed out')),20000))]);
+  SJ=c;return c;
+ })().catch(e=>{console.warn('Nimbus fast engine unavailable, using classic mode:',e);ADV=false;browsers.forEach(f=>f());return null});
+ return SJP;
+}
+// Turn a Scramjet address (/~/sj/<frame>/<encoded url>) back into the real web address.
+function sjReal(href){
+ if(!SJ||!href)return/^https?:/i.test(href||'')&&!String(href).startsWith(location.origin)?href:'';
+ const pre=location.origin+SJ.prefix;if(!href.startsWith(pre))return/^https?:/i.test(href)&&!href.startsWith(location.origin)?href:'';
+ const rest=href.slice(pre.length),k=rest.indexOf('/');try{return SJ.config.codec.decode(rest.slice(k+1))}catch(e){return''}
+}
+// Streaming React sites (like play.xbox.com) put content after </html>. Browsers move it into <body>;
+// Scramjet's rewriter doesn't and renders a blank page, so do the browser's move first.
+function sjFixTrailing(ctx){
+ const kids=ctx&&ctx.root&&ctx.root.children,AP=Array.prototype;if(!kids||typeof kids.length!='number')return;
+ const hi=AP.findIndex.call(kids,n=>n&&n.type==='tag'&&n.name==='html');if(hi<0||hi===kids.length-1)return;
+ const html=kids[hi],body=AP.find.call(html.children||[],n=>n&&n.type==='tag'&&n.name==='body');if(!body||typeof body.append!='function')return;
+ const tail=AP.splice.call(kids,hi+1);body.append(tail);
+}
+// Sites that stream their HTML (React streaming, e.g. play.xbox.com) can send "<!DOCTYPE html>" as a piece on its own.
+// Scramjet rewrites piece by piece and ends up with an empty page, so collect whole pages first.
+async function sjBufferHtml(ctx,props){
+ const r=props&&props.response;if(!r||!r.body||r.status<200||r.status>299)return;
+ const d=(ctx&&ctx.parsed&&ctx.parsed.destination)||(ctx&&ctx.request&&ctx.request.rawDestination);if(d!=='document'&&d!=='iframe')return;
+ if(!/text\/html/i.test(r.headers.get('content-type')||''))return;
+ let body=await r.arrayBuffer();
+ const cs=((r.headers.get('content-type')||'').match(/charset=([\w-]+)/i)||[])[1]||'utf-8';
+ if(/^utf-?8$/i.test(cs)){let t=new TextDecoder().decode(body);const k=t.search(/<\/body>\s*<\/html>/i);
+  if(k>-1){const end=t.indexOf('>',t.toLowerCase().indexOf('</html',k))+1,tail=t.slice(end);if(tail.trim()){t=t.slice(0,k)+tail+'</body></html>';body=new TextEncoder().encode(t)}}}
+ const nr=new Response(body,{status:r.status,statusText:r.statusText,headers:r.headers});
+ Object.setPrototypeOf(nr,Object.getPrototypeOf(r));
+ for(const k of['url','rawHeaders','redirected'])Object.defineProperty(nr,k,{value:r[k],writable:true,configurable:true});
+ props.response=nr;
+}
+function sjNewFrame(el){const f=SJ.createFrame(el);
+ try{$scramjet.Tap.tap(f.fetchHandler.hooks.fetch.preresponse,sjBufferHtml);$scramjet.Tap.tap(f.fetchHandler.hooks.rewriter.html.pre,sjFixTrailing)}catch(e){console.warn('Nimbus: could not add page fixes',e)}
+ return f}
+let ctxSave=null;
 function toURL(q){
  q=q.trim();if(!q)return null;let real,label,search=0;
  if(/^https?:\/\//i.test(q))real=label=q;
@@ -964,9 +1031,10 @@ function browserApp(b,w,arg){
    <div class="bk" hidden><h2>Pages can't open inside this window here</h2><p>The page you're viewing Nimbus in blocks embedded websites. Your search is ready — open it in a new tab.</p><a class="big" target="_blank" rel="noopener">Open in new tab</a><p class="note">Run Nimbus on its own server (see the setup guide) and every site loads right inside the window.</p></div>
   </div></div>`;
  const q=s=>b.querySelector(s),fr=q('iframe'),inp=q('.ab input'),hm=q('.bh'),bk=q('.bk'),ext=q('.ext'),bn=q('.bn');
- const H=[];let i=-1,depth=0,pend=0,lastURL='',seen=0;
+ const H=[];let i=-1,depth=0,pend=0,lastURL='',seen=0,sjf=null,fastNav=0;
  function mode(){
-  q('.bmode').textContent=PROXY?'Searches come from Google. Web addresses you type open through your Nimbus server, right inside this window.':'Results come from Google. Some sites refuse to open inside other pages — use the open-in-new-tab button at the top right for those.';
+  q('.bmode').innerHTML=ADV?(useFast()?'Fast engine is on: websites and web apps open right inside this window, through your Nimbus server. <button class="lnk beng" type="button">Use classic mode</button>':'Classic mode is on. <button class="lnk beng" type="button">Switch to the fast engine</button>')
+   :PROXY?'Searches come from Google. Web addresses you type open through your Nimbus server, right inside this window.':'Results come from Google. Some sites refuse to open inside other pages — use the open-in-new-tab button at the top right for those.';
   q('.bnt').textContent=PROXY?'Site not working through the proxy?':'Page blank or says it refused to connect? Some sites block being shown inside other pages.';
   q('.bu').hidden=!PROXY_LOCKED;q('.bdl').hidden=!PROXY;
  }
@@ -977,6 +1045,9 @@ function browserApp(b,w,arg){
   if(!c){fr.hidden=true;bk.hidden=true;fr.removeAttribute('src');w.title('New tab - Browser');return}
   w.title((c.search?c.label+' - Google Search':c.label)+' - Browser');
   if(FRAMEBLOCK&&!PROXY){fr.hidden=true;bk.hidden=false;bk.querySelector('a').href=c.ext;return}
+  if(useFast()&&!c.search){bk.hidden=true;fr.hidden=false;fr.removeAttribute('sandbox');fastNav=1;
+   startFast().then(sj=>{if(H[i]!==c)return;if(!sj){fastNav=0;show();return}if(!sjf)sjf=sjNewFrame(fr);sjf.go(c.ext)});return}
+  fastNav=0;
   if(PROXY&&c.u.startsWith(PROXY)&&!LOCALNET)fr.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-presentation allow-downloads');else fr.removeAttribute('sandbox');
   bk.hidden=true;fr.hidden=false;fr.src=c.u;
  }
@@ -1003,11 +1074,33 @@ function browserApp(b,w,arg){
   try{const r=await fetch('nimbus-proxy/unlock',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:k.value})});const d=await r.json();
    if(d.ok){k.value='';PROXY=d.prefix;PROXY_LOCKED=false;browsers.forEach(f=>f());toast('Unlocked','Websites now open through your Nimbus server.',I.browser)}else q('.bue').hidden=false}catch(err){q('.bue').hidden=false}};
  inp.onfocus=()=>inp.select();
- const cmd=c=>{try{fr.contentWindow.postMessage({nimbusCmd:c},'*')}catch(e){}};
+ const cmd=c=>{if(fastNav&&sjf){c=='back'?sjf.back():c=='fwd'?sjf.forward():sjf.reload();return}try{fr.contentWindow.postMessage({nimbusCmd:c},'*')}catch(e){}};
+ // Fast engine: follow the page's address and title, and send downloads / right-click saves to Nimbus.
+ const poll=setInterval(()=>{if(!fastNav||!sjf||fr.hidden)return;let href,title;try{href=fr.contentWindow.location.href;title=fr.contentDocument&&fr.contentDocument.title}catch(e){return}
+  const pre=location.origin+sjf.prefix;if(!href||!href.startsWith(pre))return;let url;try{url=SJ.config.codec.decode(href.slice(pre.length))}catch(e){return}
+  onMsg({source:fr.contentWindow,data:{nimbus:1,url,title}})},400);
+ w.cl.push(()=>clearInterval(poll));
+ // Opened from Cloud Gaming: press now.gg's own "Play" button so one click on a game starts it.
+ fr.addEventListener('load',()=>{if(!w.autoNow)return;let n=0;const t=setInterval(()=>{let d;try{d=fr.contentDocument}catch(e){}
+  const btn=d&&d.getElementById('ng-play-browser-btn');if(btn&&btn.offsetWidth){clearInterval(t);w.autoNow=0;btn.click()}else if(++n>50||!w.autoNow){clearInterval(t)}},400);w.cl.push(()=>clearInterval(t))});
+ fr.addEventListener('load',()=>{if(!fastNav)return;let d;try{d=fr.contentDocument}catch(e){return}if(!d||d.__nimbus)return;d.__nimbus=1;
+  d.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;const raw=a.href,dn=a.getAttribute('download');
+   if(/^(blob|data):/i.test(raw)&&dn!=null){e.preventDefault();e.stopImmediatePropagation();fetch(raw).then(r=>r.blob()).then(bl=>saveBlob(bl,dn)).catch(()=>{});return}
+   const real=sjReal(raw);if(!real)return;let path='';try{path=new URL(real).pathname}catch(e){}
+   if(dn!=null||FILEX.test(path)){e.preventDefault();e.stopImmediatePropagation();downloadToNimbus(real,dn||'')}},true);
+  d.addEventListener('contextmenu',e=>{if(e.shiftKey)return;const t=e.target;if(!t||!t.closest)return;
+   const m=t.closest('img,video,audio'),a=t.closest('a[href]'),items=[];
+   if(m){const src=m.currentSrc||m.src;const real=/^(blob|data):/i.test(src)?src:sjReal(src);if(real)items.push(['Save '+(m.tagName=='IMG'?'image':m.tagName=='VIDEO'?'video':'audio')+' to Nimbus',real])}
+   if(a){const real=sjReal(a.href);if(real)items.push(['Save link to Nimbus',real])}
+   if(!items.length)return;e.preventDefault();const rc=fr.getBoundingClientRect();ctxSave=items;closePanels();
+   ctx.innerHTML=items.map((it,k)=>`<button data-c="sv" data-k="${k}">${esc(it[0])}</button>`).join('')+'<hr><button data-c="x">Shift + right-click for the normal menu</button>';
+   showP(ctx);ctx.style.left=Math.min(rc.left+e.clientX,innerWidth-ctx.offsetWidth-4)+'px';ctx.style.top=Math.min(rc.top+e.clientY,innerHeight-40-ctx.offsetHeight-4)+'px'});
+ });
+ b.addEventListener('click',e=>{if(e.target.closest('.beng')){localStorage.setItem('nimbus.engine',useFast()?'classic':'fast');browsers.forEach(f=>f())}});
  q('.bt').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
   if(a=='b'){if(PROXY&&depth>0&&H[i]&&H[i].u.startsWith(PROXY)){depth--;pend=1;cmd('back')}else if(i>-1){i--;show()}}
   else if(a=='f'){if(i<H.length-1){i++;show()}else if(PROXY&&H[i]){pend=1;depth++;cmd('fwd')}}
-  else if(a=='r'&&H[i]&&!(FRAMEBLOCK&&!PROXY)){if(PROXY&&depth>0)cmd('reload');else{fr.src='about:blank';setTimeout(()=>fr.src=H[i].u,30)}}
+  else if(a=='r'&&H[i]&&!(FRAMEBLOCK&&!PROXY)){if(fastNav||(PROXY&&depth>0))cmd('reload');else{fr.src='about:blank';setTimeout(()=>fr.src=H[i].u,30)}}
   else if(a=='h'){H.splice(i+1);H.push(null);i=H.length-1;show();q('.bs input').value=''}});
  const onChange=()=>{if(H[i]){const c=toURL(H[i].ext);if(c){c.label=H[i].label;H[i]=c}}show()};browsers.add(onChange);w.cl.push(()=>browsers.delete(onChange));
  mode();
@@ -1176,6 +1269,39 @@ async function viewerApp(b,w,id){
 
 /* ---------- Cloud Gaming ---------- */
 // Games confirmed playable on Xbox Cloud Gaming (checked Dec 2026). [name, store id, genre, free]
+// Free-to-play games on GeForce NOW's free plan. GeForce NOW runs inside Nimbus with the fast engine.
+// now.gg streams these as a guest (no account), paid for by an ad before each game. Roblox titles are left out: they need a Roblox login.
+const NOWGG=[
+ ['Among Us','innersloth-llc/4047/among-us.html','Action','com.innersloth.spacemafia/icon/among-us.png'],
+ ['Free Fire','garena-international-i/1398/free-fire.html','Shooter','com.dts.freefireth/icon/free-fire.png'],
+ ['PUBG Mobile','proxima-beta/2609/pubg-mobile-resistance.html','Shooter','com.tencent.ig/icon/pubg-mobile-resistance.png'],
+ ['Plants vs. Zombies','electronic-arts/1040/plants-vs-zombies.html','Strategy','com.ea.game.pvzfree_row/icon/plants-vs-zombies.png'],
+ ['The Sims FreePlay','electronic-arts/5124/the-sims-freeplay.html','Life','com.ea.games.simsfreeplay_row/icon/the-sims-freeplay.png'],
+ ['EA SPORTS FC Mobile','electronic-arts/1353/ea-sports-fc-mobile-24-soccer.html','Sports','com.ea.gp.fifamobile/icon/ea-sports-fc-mobile-24-soccer.png'],
+ ['Rocket League Sideswipe','psyonix-studios/4656/rocket-league.html','Sports','com.Psyonix.RL2D/icon/rocket-league-sideswipe.png'],
+ ['Bloons TD Battles 2','ninja-kiwi/1403/bloons-td-battles-2.html','Strategy','com.ninjakiwi.bloonstdbattles2/icon/bloons-td-battles-2.png'],
+ ['Shell Shockers','blue-wizard-digital/51615/shell-shockers.html','Shooter','com.nowgg.h5.pub501.app51615/icon/shell-shockers.png'],
+ ['Smash Karts','tall-team/51304/smash-karts.html','Racing','com.nowgg.h5.pub560.app51304/icon/smash-karts.png'],
+ ['My Talking Tom Friends','outfit-limited/5645/my-talking-tom-friends.html','Life','com.outfit7.mytalkingtomfriends/icon/my-talking-tom-friends.png'],
+ ['My Talking Angela 2','outfit7-limited/7380/my-talking-angela-2.html','Life','com.outfit7.mytalkingangela2/icon/my-talking-angela-2.png'],
+ ['The Sims Mobile','electronic-arts/2155/the-sims-mobile.html','Life','com.ea.gp.simsmobile/icon/the-sims-mobile.png'],
+ ['Disney Heroes','perblue-entertainment/1589/disney-heroes.html','Action','com.perblue.disneyheroes/icon/disney-heroes.png'],
+ ['Poppy Playtime','mob-games-studio/1293/poppy-playtime.html','Horror','com.MOBGames.PoppyMobileChap1/icon/poppy-playtime.png'],
+ ['bloxd.io','bloxd/51240/bloxd-io.html','Action','com.nowgg.h5.pub511.app51240/icon/bloxd-io.png'],
+ ['Pou','zakeh-limited/51060/pou.html','Life','com.nowgg.h5.pub483.app51060/icon/pou.png'],
+ ['Fireboy and Watergirl','agame/51028/fireboy-and-watergirl-1-forest-temple.html','Puzzle','com.nowgg.h5.pub483.app51028/icon/fireboy-and-watergirl-1-forest-temple.png'],
+ ['World Guessr','codergautam/52095/world-guessr.html','Puzzle','52095/icon/world-guessr.png'],
+ ['Little Alchemy 2','recloak/52097/little-alchemy-2.html','Puzzle','52097/icon/little-alchemy-2.png'],
+ ['Rocket Bot Royal','winterpixel-games-inc/52099/rocket-bot-royal.html','Action','52099/icon/rocket-bot-royal.png'],
+ ['Rumble Club','lightfox-games-inc/8697/rumble-club.html','Action','8697/icon/rumble-club.png'],
+ ['Rally Racer Dirt','valvolex/52100/rally-racer-dirt.html','Racing','52100/icon/rally-racer-dirt.png'],
+ ['Gacha Club','lunime/2132/gacha-club.html','Life','air.com.lunime.gachaclub/icon/gacha-club.png'],
+ ['Gacha Life 2','lunime/5691/gacha-life-2.html','Life','air.com.lunime.gachalife2/icon/gacha-life-2.png'],
+ ['Avatar World','pazu-games/2767/avatar-world-city-life.html','Life','com.pazugames.avatarworld/icon/avatar-world-city-life.png'],
+ ['Dynamons 7','azerion-casual-games/51917/dynamons-7.html','Strategy','51917/icon/dynamons-7.png'],
+ ['Words of Wonders','famobi/51416/words-of-wonders.html','Puzzle','com.nowgg.h5.pub513.app51416/icon/words-of-wonders.png'],
+ ['Solitaire Social','kosmos-games/51904/solitaire-social.html','Puzzle','51904/icon/solitaire-social.png']];
+const GFN=[['Fortnite','Battle royale'],['Rocket League','Sports'],['Apex Legends','Shooter'],['Marvel Rivals','Shooter'],['Warframe','Action'],['Destiny 2','Shooter'],['Genshin Impact','Adventure'],['THE FINALS','Shooter']];
 const CLOUD=[
  ['Fortnite','BT5P2X999VH2','Shooter',1],['Halo Infinite','9NP1P1WFS0LB','Shooter'],['Call of Duty: Warzone','9NNFG8BQRCXL','Shooter'],
  ['Forza Horizon 5','9NKX70BBCDRN','Racing'],['Need for Speed Unbound','9PP837L3Q75D','Racing'],['EA SPORTS FC 26','9P9FTXPKQ35P','Sports'],
@@ -1189,20 +1315,80 @@ const CLOUD=[
 function cloudApp(b,w){
  const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  const hue=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h};
- const cats=['All','Free',...new Set(CLOUD.map(g=>g[2]))];let cat='All',q='';
+ const icon=g=>(PROXY||'')+'https://cdn.now.gg/apps-content/'+g[3];
+ const card=(name,genre,href,attr,k,free,img)=>{const h=hue(name);return`<a class="cgg" ${attr} style="--i:${Math.min(k,16)};--a:hsl(${h} 62% 38%);--b:hsl(${(h+50)%360} 70% 16%)" href="${href}" target="_blank" rel="noopener" title="Play ${esc(name)}">
+   <span class="cga">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<b>${esc(name)}</b></span><span class="cgm"><i>${esc(genre)}</i>${free?'<em>Free</em>':''}<u>Play ▶</u></span></a>`};
+ const cats=['All',...new Set(NOWGG.map(g=>g[2]))];let cat='All',q='';
  const c=navigator.connection;
- b.innerHTML=`<div class="cg2"><div class="cgh2"><div><h1>Cloud Gaming</h1><p>Big console games streamed from Xbox servers, so they play smoothly even on an old laptop or phone. Pick a game and it opens ready to play.</p></div>
+ b.innerHTML=`<div class="cg2"><div class="cgh2"><div><h1>Cloud Gaming</h1><p>Games stream from cloud servers, so they run smoothly even on an old laptop or phone. Click a game and it starts — no account needed.</p></div>
   <div class="net"><span>Connection <b>${c&&c.effectiveType?esc(c.effectiveType.toUpperCase()):'Unknown'}</b></span><span>Speed <b>${c&&c.downlink?c.downlink+' Mbps':'Not reported'}</b></span><span>Ping <b>${c&&c.rtt!=null?c.rtt+' ms':'Not reported'}</b></span></div></div>
+  <div class="cgsec"><h2>Play instantly</h2><span>No account needed · streamed by now.gg · ${ADV?'plays right here in Nimbus':'opens in a new tab'}</span></div>
   <div class="cgf"><input class="cgs" placeholder="Search games" aria-label="Search cloud games"><div class="cgk">${cats.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div></div>
-  <div class="cgx"></div>
-  <p class="cgn2">Fortnite is free with a Microsoft account. Other games need Xbox Game Pass Ultimate or a copy you own. Games open on Xbox Cloud Gaming in a new tab, because streaming services don't let their games run inside other websites.</p></div>`;
- const grid=b.querySelector('.cgx');
+  <div class="cgx ngx"></div>
+  <p class="cgn2">These are free and paid for by ads, so a short ad plays before the game starts.</p>
+  <div class="cgsec"><h2>Bigger games</h2><span>Need your own free account with the service</span></div>
+  <div class="gfn"><div class="grow"><b>GeForce NOW</b><p>Free plan with a free NVIDIA account: about an hour per session, sometimes with a short queue. Pick a game, then search for it in GeForce NOW and press Play.</p></div><button class="gfnbtn" data-gfn="">Open GeForce NOW</button></div>
+  <div class="cgx">${GFN.map((g,k)=>card(g[0],g[1],'https://play.geforcenow.com/',`data-gfn="${esc(g[0])}"`,k,1)).join('')}</div>
+  <div class="cgsec"><h2>Xbox Cloud Gaming</h2><span>Opens in a new tab</span></div>
+  <div class="cgx">${CLOUD.map((g,k)=>card(g[0],g[2],`https://www.xbox.com/play/games/${slug(g[0])}/${g[1]}`,'',k,g[3])).join('')}</div>
+  <p class="cgn2">Xbox's player site doesn't run inside other pages yet, so these open in a new tab. Fortnite is free with a Microsoft account; other Xbox games need Game Pass Ultimate or a copy you own.</p></div>
+  <div class="cgp" hidden><div class="cgpb"><button data-p="back">← All games</button><span class="cgpt"></span><button data-p="reload">Restart</button><button data-p="fs">Full screen</button></div>
+   <div class="cgpv"><iframe title="Game" allow="fullscreen; autoplay; gamepad; clipboard-write; encrypted-media; pointer-lock; keyboard-map"></iframe><div class="cgcover"><img alt=""><i></i><p></p></div></div></div>`;
+ const grid=b.querySelector('.ngx');
+ /* In-app player: the game page loads through the fast engine (Scramjet) in this window, Nimbus presses its Play button,
+    then shows only the game area. */
+ const home=b.querySelector('.cg2'),pv=b.querySelector('.cgp'),pf=pv.querySelector('iframe'),cover=pv.querySelector('.cgcover'),msg=cover.querySelector('p');
+ let sjp=null,cur=null,run=null;
+ function isolate(d,sec){
+  sec.setAttribute('data-nimbus-player','');
+  let st=d.getElementById('nimbus-player-css');if(!st){st=d.createElement('style');st.id='nimbus-player-css';(d.head||d.documentElement).appendChild(st)}
+  st.textContent='html,body{overflow:hidden!important;background:#000!important}[data-nimbus-player]{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;z-index:2147483646!important;background:#000!important}[data-nimbus-player] #htmlFrame{width:100%!important;height:calc(100vh - 56px)!important}';
+  try{pf.contentWindow.dispatchEvent(new Event('resize'))}catch(e){}
+ }
+ async function startGame(g){
+  cur=g;const job={};run=job;
+  home.hidden=true;pv.hidden=false;b.scrollTop=0;pv.querySelector('.cgpt').textContent=g[0];
+  cover.hidden=false;cover.querySelector('img').src=icon(g);msg.textContent='Starting '+g[0]+'…';
+  w.title(g[0]+' - Cloud Gaming');if(!w.max)setMax(w,true);
+  const sj=await startFast();if(run!==job)return;
+  if(!sj){msg.textContent="Cloud games need Nimbus's fast engine, which this browser can't run. Opening the game in a new tab instead.";window.open('https://now.gg/apps/'+g[1],'_blank','noopener');return}
+  if(!sjp)sjp=sjNewFrame(pf);
+  sjp.go('https://now.gg/apps/'+g[1]);
+  let n=0;const t=setInterval(()=>{
+   if(run!==job){clearInterval(t);return}
+   let d;try{d=pf.contentDocument}catch(e){}
+   if(!d||!d.body){if(++n>150){cover.hidden=true;clearInterval(t)}return}
+   const btn=d.getElementById('ng-play-browser-btn');
+   if(btn&&btn.offsetWidth&&!job.clicked){job.clicked=1;btn.click();msg.textContent='Loading '+g[0]+'… (a short ad may play first)'}
+   // The game (or its pre-game ad) shows up as a big video, canvas or game frame: show just its section.
+   const live=d.getElementById('htmlFrame')||[...d.querySelectorAll('video,canvas')].find(v=>v.offsetWidth>400&&v.offsetHeight>250);
+   if(live){const sec=live.closest('section')||live.parentElement;
+    if(!sec.hasAttribute('data-nimbus-player')){d.querySelectorAll('[data-nimbus-player]').forEach(x=>x.removeAttribute('data-nimbus-player'));isolate(d,sec)}
+    else if(!d.getElementById('nimbus-player-css'))isolate(d,sec);
+    if(!job.shown){job.shown=1;setTimeout(()=>{if(run===job)cover.hidden=true},800)}}
+   else if(n%5==0&&/allow ads|ad.?blocker/i.test((d.body.innerText||'').slice(0,4000)))
+    job.blocked=1,msg.textContent='now.gg plays a short ad before each game to keep it free, and an ad blocker on this device is stopping it. Allow ads for this site, then press Restart.';
+   if(++n>150&&!job.shown&&!job.blocked){cover.hidden=true;clearInterval(t)}
+  },400);
+  w.cl.push(()=>clearInterval(t));
+ }
+ function stopGame(){run=null;cur=null;try{pf.src='about:blank'}catch(e){}pv.hidden=true;home.hidden=false;w.title('Cloud Gaming')}
  function draw(){
   b.querySelectorAll('.cgk button').forEach(x=>x.classList.toggle('on',x.dataset.k==cat));
-  const list=CLOUD.filter(g=>(cat=='All'||(cat=='Free'?g[3]:g[2]==cat))&&(!q||g[0].toLowerCase().includes(q)));
-  grid.innerHTML=list.map((g,k)=>{const h=hue(g[0]);return`<a class="cgg" style="--i:${Math.min(k,16)};--a:hsl(${h} 62% 38%);--b:hsl(${(h+50)%360} 70% 16%)" href="https://www.xbox.com/play/games/${slug(g[0])}/${g[1]}" target="_blank" rel="noopener" title="Play ${esc(g[0])}">
-   <span class="cga"><b>${esc(g[0])}</b></span><span class="cgm"><i>${esc(g[2])}</i>${g[3]?'<em>Free</em>':''}<u>Play ▶</u></span></a>`}).join('')||'<p class="cgn2">No games match.</p>';
+  const list=NOWGG.filter(g=>(cat=='All'||g[2]==cat)&&(!q||g[0].toLowerCase().includes(q)));
+  grid.innerHTML=list.map((g,k)=>card(g[0],g[2],'https://now.gg/apps/'+g[1],`data-now="${NOWGG.indexOf(g)}"`,k,1,icon(g))).join('')||'<p class="cgn2">No games match.</p>';
  }
+ const play=url=>{const bw=openApp('browser',url);if(bw)setTimeout(()=>{if(!bw.max)setMax(bw,true);focus(bw)},240);return bw};
+ b.addEventListener('click',e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;
+  const n=e.target.closest('[data-now]');
+  if(n){if(!ADV)return;e.preventDefault();startGame(NOWGG[+n.dataset.now]);return}
+  const pb=e.target.closest('[data-p]');
+  if(pb){const a=pb.dataset.p;if(a=='back')stopGame();else if(a=='reload'&&cur)startGame(cur);else if(a=='fs')(pv.requestFullscreen||pv.webkitRequestFullscreen||(()=>{})).call(pv);return}
+  const a=e.target.closest('[data-gfn]');if(!a)return;
+  if(!ADV){if(a.tagName=='BUTTON')window.open('https://play.geforcenow.com/','_blank','noopener');return}
+  e.preventDefault();play('https://play.geforcenow.com/');
+  const g=a.dataset.gfn;toast('GeForce NOW',g?'Sign in, then search for '+g+' and press Play.':'Sign in with your free NVIDIA account to start playing.',I.cloud||I.browser)});
  b.querySelector('.cgk').onclick=e=>{const x=e.target.closest('[data-k]');if(x){cat=x.dataset.k;draw()}};
  b.querySelector('.cgs').oninput=e=>{q=e.target.value.trim().toLowerCase();draw()};
  draw();
