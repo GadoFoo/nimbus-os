@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: nimbus-os
+    runtime: node
+    plan: free
+    buildCommand: echo "No build step"
+    startCommand: node server.js
+    healthCheckPath: /nimbus-proxy/status
+    envVars:
+      - key: ACCESS_KEY
+        sync: false
