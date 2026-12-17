@@ -8,6 +8,7 @@
  *   ACCESS_KEY=secret node server.js → only people with the key can use the proxy
  */
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -45,17 +46,60 @@ function privateIP(ip) {
   if (l.startsWith('::ffff:')) return privateIP(l.slice(7));
   return l === '::1' || l === '::' || l.startsWith('fc') || l.startsWith('fd') || l.startsWith('fe80');
 }
+// One cached DNS lookup per host, used both to check the address and to connect,
+// so a site can't swap in a private address between the check and the request.
 const dnsCache = new Map();
+async function resolveHost(host) {
+  const hit = dnsCache.get(host);
+  if (hit && hit.t > Date.now()) return hit.r;
+  let r = null;
+  try { const a = await dns.lookup(host, { all: true }); if (a.length && a.every(x => !privateIP(x.address))) r = a; } catch {}
+  if (dnsCache.size > 5000) dnsCache.clear();
+  dnsCache.set(host, { r, t: Date.now() + (r ? 300000 : 30000) });
+  return r;
+}
 async function hostAllowed(host) {
   if (net.isIP(host)) return !privateIP(host);
   if (/^localhost$|\.local$|\.internal$/i.test(host)) return false;
-  const hit = dnsCache.get(host);
-  if (hit && hit.t > Date.now()) return hit.ok;
-  let ok = false;
-  try { const r = await dns.lookup(host, { all: true }); ok = r.length > 0 && r.every(x => !privateIP(x.address)); } catch { ok = false; }
-  dnsCache.set(host, { ok, t: Date.now() + 60000 });
-  if (dnsCache.size > 5000) dnsCache.clear();
-  return ok;
+  return !!(await resolveHost(host));
+}
+function safeLookup(host, opts, cb) {
+  if (typeof opts === 'function') { cb = opts; opts = {}; }
+  resolveHost(host).then(r => {
+    if (!r) return cb(Object.assign(new Error('blocked address'), { code: 'ENOTFOUND' }));
+    if (opts.all) return cb(null, r);
+    const a = (opts.family && r.find(x => x.family === opts.family)) || r[0];
+    cb(null, a.address, a.family);
+  }, cb);
+}
+// Reuse connections to sites instead of opening a new one for every file.
+const agentOpts = { keepAlive: true, keepAliveMsecs: 15000, maxSockets: 128, maxFreeSockets: 32, scheduling: 'lifo', lookup: safeLookup };
+const AGENTS = { 'http:': new http.Agent(agentOpts), 'https:': new https.Agent(agentOpts) };
+
+/* ---------- memory cache for images, scripts, styles and fonts ---------- */
+const CACHE_MAX = (+process.env.CACHE_MB || 64) * 1048576, ITEM_MAX = 3 * 1048576;
+const cache = new Map(); let cacheSize = 0;
+function cacheGet(k) {
+  const e = cache.get(k);
+  if (!e) return null;
+  cache.delete(k);
+  if (e.exp < Date.now()) { cacheSize -= e.body.length; return null; }
+  cache.set(k, e); return e;
+}
+function cachePut(k, e) {
+  if (!e.body.length || e.body.length > ITEM_MAX) return;
+  const old = cache.get(k);
+  if (old) { cacheSize -= old.body.length; cache.delete(k); }
+  cache.set(k, e); cacheSize += e.body.length;
+  while (cacheSize > CACHE_MAX) { const [fk, fe] = cache.entries().next().value; cache.delete(fk); cacheSize -= fe.body.length; }
+}
+function freshFor(h) {
+  const cc = String(h['cache-control'] || '').toLowerCase();
+  if (/no-store|no-cache|private/.test(cc) || /\*|cookie/i.test(h.vary || '')) return 0;
+  const m = cc.match(/(?:^|[\s,])(?:s-maxage|max-age)=(\d+)/);
+  if (m) return Math.min(+m[1], 3600) * 1000;
+  if (h.expires) { const t = Date.parse(h.expires) - Date.now(); return t > 0 ? Math.min(t, 3600000) : 0; }
+  return h['last-modified'] || h.etag ? 300000 : 0;
 }
 
 /* ---------- URL rewriting ---------- */
@@ -94,6 +138,26 @@ function mem(){var s={};return{getItem:function(k){return k in s?s[k]:null},setI
 function cur(){var p=location.pathname+location.search+location.hash;return p.indexOf(P)===0?p.slice(P.length):R}
 function tell(){try{if(parent!==window)parent.postMessage({nimbus:1,url:cur(),title:document.title},'*')}catch(e){}}
 document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');var n=px(h);if(n!==h)a.setAttribute('href',n);if(a.target&&a.target!=='_self')a.target='_self'},true);
+function rl(u){try{var a=new URL(u,location.href).href,o=location.origin+P;return a.indexOf(o)===0?a.slice(o.length).replace(/^(https?):\\/(?!\\/)/i,'$1://'):a}catch(e){return u}}
+function fn(u){try{return decodeURIComponent(new URL(rl(u)).pathname.split('/').pop())}catch(e){return ''}}
+function sv(u,n){if(!u||parent===window)return;try{if(/^(blob:|data:)/i.test(u))fetch(u).then(function(r){return r.blob()}).then(function(b){parent.postMessage({nimbusSave:1,name:n||'',blob:b},'*')});else parent.postMessage({nimbusDownload:1,url:rl(u),name:n||''},'*')}catch(e){}}
+addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[download]');if(!a||!a.href)return;e.preventDefault();sv(a.href,a.getAttribute('download')||fn(a.href))});
+try{var ac=HTMLAnchorElement.prototype.click,de=EventTarget.prototype.dispatchEvent;HTMLAnchorElement.prototype.click=function(){if(!this.isConnected&&this.hasAttribute('download')){sv(this.href,this.getAttribute('download')||fn(this.href));return}return ac.apply(this,arguments)};
+HTMLAnchorElement.prototype.dispatchEvent=function(ev){if(ev&&ev.type==='click'&&!this.isConnected&&this.hasAttribute('download')){sv(this.href,this.getAttribute('download')||fn(this.href));return true}return de.call(this,ev)}}catch(e){}
+var MN=null;function mh(){if(MN){MN.remove();MN=null}}
+addEventListener('contextmenu',function(e){if(e.shiftKey||e.defaultPrevented||parent===window)return;var t=e.target;if(!t||!t.closest)return;
+var it=[],im=t.closest('img,picture'),md=t.closest('video,audio'),a=t.closest('a[href]');if(im&&im.tagName==='PICTURE')im=im.querySelector('img');
+if(im){var s=im.currentSrc||im.src;if(s)it.push(['Save image to Nimbus',function(){sv(s,fn(s))}])}
+if(md){var m=md.currentSrc||md.src;if(m&&!/^blob:/i.test(m))it.push(['Save '+(md.tagName==='VIDEO'?'video':'audio')+' to Nimbus',function(){sv(m,fn(m))}])}
+if(a&&!/^(javascript:|mailto:|tel:|#)/i.test(a.getAttribute('href')||''))it.push(['Save link to Nimbus',function(){sv(a.href,a.getAttribute('download')||fn(a.href))}]);
+if(!it.length)return;e.preventDefault();mh();
+var h=document.createElement('div'),sr=h.attachShadow({mode:'closed'});
+sr.innerHTML='<style>.m{position:fixed;z-index:2147483647;font:13.5px/1.2 "Segoe UI",system-ui,sans-serif;background:#f2f2f2;color:#111;border:1px solid #ccc;padding:4px 0;min-width:220px;box-shadow:2px 3px 12px rgba(0,0,0,.3);animation:a .1s ease-out;transform-origin:0 0}@keyframes a{from{opacity:0;transform:scale(.95)}}button{display:block;width:100%;text-align:left;padding:8px 26px;border:0;background:none;font:inherit;color:inherit;cursor:pointer}button:hover{background:#dadada}p{margin:4px 0 2px;padding:4px 26px 2px;border-top:1px solid #d6d6d6;color:#777;font-size:11.5px}</style><div class="m" role="menu"></div>';
+var mm=sr.querySelector('.m');it.forEach(function(x){var b=document.createElement('button');b.textContent=x[0];b.onclick=function(){mh();x[1]()};mm.appendChild(b)});
+var hp=document.createElement('p');hp.textContent='Shift + right-click for the normal menu';mm.appendChild(hp);
+document.documentElement.appendChild(h);MN=h;
+mm.style.left=Math.max(0,Math.min(e.clientX,innerWidth-mm.offsetWidth-4))+'px';mm.style.top=Math.max(0,Math.min(e.clientY,innerHeight-mm.offsetHeight-4))+'px'});
+addEventListener('pointerdown',function(e){if(MN&&e.target!==MN)mh()},true);addEventListener('scroll',mh,true);addEventListener('blur',mh);addEventListener('keydown',function(e){if(e.key==='Escape')mh()},true);
 document.addEventListener('submit',function(e){var f=e.target;if(f&&f.getAttribute){var a=f.getAttribute('action');if(a)f.setAttribute('action',px(a));if(f.target)f.target='_self'}},true);
 addEventListener('DOMContentLoaded',tell);addEventListener('load',tell);addEventListener('hashchange',tell);addEventListener('popstate',tell);
 addEventListener('message',function(e){if(e.source!==parent||!e.data||!e.data.nimbusCmd)return;var c=e.data.nimbusCmd;if(c==='back')history.back();else if(c==='fwd')history.forward();else if(c==='reload')location.reload()});
@@ -159,15 +223,72 @@ function realFromReferer(req) {
   } catch { return null; }
 }
 const fixScheme = s => s.replace(/^(https?):\/(?!\/)/i, '$1://');
-function compress(req, res, headers, buf) {
-  if (/\bgzip\b/.test(req.headers['accept-encoding'] || '') && buf.length > 1024) {
-    zlib.gzip(buf, { level: 5 }, (err, gz) => {
-      if (err) { headers['content-length'] = buf.length; res.writeHead(res.statusCode, headers); return res.end(buf); }
-      headers['content-encoding'] = 'gzip'; headers['content-length'] = gz.length; headers.vary = 'Accept-Encoding';
-      res.writeHead(res.statusCode, headers); res.end(gz);
+const gzipOK = req => /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+function compress(req, res, headers, buf, cb) {
+  if (gzipOK(req) && buf.length > 1024) {
+    zlib.gzip(buf, { level: 4 }, (err, gz) => {
+      if (!err) { headers['content-encoding'] = 'gzip'; headers.vary = 'Accept-Encoding'; buf = gz; }
+      headers['content-length'] = buf.length; res.writeHead(res.statusCode, headers); res.end(buf);
+      if (cb) cb(buf, headers);
     });
-  } else { headers['content-length'] = buf.length; res.writeHead(res.statusCode, headers); res.end(buf); }
+  } else { headers['content-length'] = buf.length; res.writeHead(res.statusCode, headers); res.end(buf); if (cb) cb(buf, headers); }
 }
+// Ask sites only for compression this browser can read, so compressed files pass straight through.
+function negotiate(req) {
+  const a = String(req.headers['accept-encoding'] || '').toLowerCase();
+  return ['gzip', 'deflate', 'br'].filter(e => new RegExp('\\b' + e + '\\b').test(a)).join(', ');
+}
+function decode(buf, enc) {
+  enc = String(enc || '').trim().toLowerCase();
+  return new Promise((ok, bad) => {
+    const done = (e, b) => e ? bad(e) : ok(b);
+    if (enc === 'gzip' || enc === 'x-gzip') zlib.gunzip(buf, { finishFlush: zlib.constants.Z_SYNC_FLUSH }, done);
+    else if (enc === 'br') zlib.brotliDecompress(buf, done);
+    else if (enc === 'deflate') zlib.inflate(buf, (e, b) => e ? zlib.inflateRaw(buf, done) : ok(b));
+    else ok(buf);
+  });
+}
+function readAll(stream, limit) {
+  return new Promise((ok, bad) => {
+    const parts = []; let n = 0;
+    stream.on('data', c => { n += c.length; if (n > limit) { stream.destroy(); bad(new Error('too big')); } else parts.push(c); });
+    stream.on('end', () => ok(Buffer.concat(parts)));
+    stream.on('error', bad);
+  });
+}
+function upstream(url, method, headers, body) {
+  return new Promise((ok, bad) => {
+    const r = (url.protocol === 'https:' ? https : http).request(url, { method, headers, agent: AGENTS[url.protocol], timeout: 25000 }, ok);
+    r.on('timeout', () => r.destroy(new Error('timeout')));
+    r.on('error', bad);
+    if (body) body.pipe(r); else r.end();
+  });
+}
+// Files that a browser would download instead of showing.
+function isDownload(h, type) {
+  if (/^\s*attachment/i.test(h['content-disposition'] || '')) return true;
+  if (!type) return false;
+  return !/^(text\/|image\/|video\/|audio\/|multipart\/|application\/(pdf|json|xml|xhtml\+xml|javascript|ecmascript|ld\+json|rss\+xml|atom\+xml|manifest\+json|x-mpegurl|vnd\.apple\.mpegurl|dash\+xml|x-javascript))/.test(type);
+}
+function fileName(h, url) {
+  const cd = String(h['content-disposition'] || '');
+  let n = '';
+  const star = cd.match(/filename\*\s*=\s*[\w-]*'[^']*'([^;]+)/i);
+  if (star) { try { n = decodeURIComponent(star[1].trim().replace(/^"|"$/g, '')); } catch {} }
+  if (!n) { const m = cd.match(/filename\s*=\s*("([^"]*)"|[^;]+)/i); if (m) n = (m[2] ?? m[1]).trim(); }
+  if (!n) { try { n = decodeURIComponent(url.pathname.split('/').pop()); } catch {} }
+  return n.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 150) || 'download';
+}
+function downloadStub(real, name) {
+  const d = JSON.stringify({ url: real, name }).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Saving to Downloads</title>
+<body style="margin:0;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;color:#333;text-align:center;padding:20px">
+<div><svg width="56" height="56" viewBox="0 0 48 48" style="display:block;margin:0 auto 10px"><path d="M4 12a3 3 0 0 1 3-3h12l4 4h18a3 3 0 0 1 3 3v3H4z" fill="#e8a317"/><path d="M4 18h40v20a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ffc83d"/><path d="M24 22v12M19 29.5l5 5 5-5" fill="none" stroke="#1f5fa8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p>Saving <b id="n"></b> to your Nimbus Downloads…</p></div>
+<script>(function(){var d=${d};document.getElementById('n').textContent=d.name;try{parent.postMessage({nimbusDownload:1,stub:1,url:d.url,name:d.name},'*')}catch(e){}
+addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.nimbusCmd==='back')history.back()})})()</script>`;
+}
+const COMPRESSIBLE = /^(text\/|application\/(javascript|x-javascript|json|ld\+json|xml|manifest\+json|wasm)|image\/svg\+xml)/;
 
 /* ---------- the proxy ---------- */
 const DROP_RES = new Set(['content-security-policy', 'content-security-policy-report-only', 'x-frame-options',
@@ -182,51 +303,85 @@ async function proxy(req, res, target) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return errorPage(res, 400, 'Not supported', 'Only http and https pages can be opened.');
   if (!(await hostAllowed(url.hostname))) return errorPage(res, 403, 'Can\'t open this address', 'This server only opens public websites, not local or private network addresses.');
 
-  const headers = { 'user-agent': req.headers['user-agent'] || 'Mozilla/5.0', 'accept-encoding': 'gzip, deflate, br' };
+  const dest = req.headers['sec-fetch-dest'] || '';
+  const nav = dest === 'iframe' || dest === 'document';
+  const enc = negotiate(req);
+  const cacheable = req.method === 'GET' && !req.headers.range && !nav;
+  const key = enc + '|' + url.href;
+  if (cacheable) {
+    const hit = cacheGet(key);
+    if (hit) { res.writeHead(hit.status, { ...hit.headers, 'content-length': hit.body.length, 'x-nimbus-cache': 'hit' }); return res.end(hit.body); }
+  }
+
+  const headers = { 'user-agent': req.headers['user-agent'] || 'Mozilla/5.0', 'accept-encoding': enc || 'identity' };
   for (const h of PASS_REQ) if (req.headers[h]) headers[h] = req.headers[h];
   const ref = realFromReferer(req);
   if (ref) headers.referer = ref.href;
-  if (req.method !== 'GET' && req.method !== 'HEAD') headers.origin = (ref || url).origin;
-
-  let up;
-  try {
-    up = await fetch(url, {
-      method: req.method,
-      headers,
-      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req),
-      duplex: 'half',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(25000),
-    });
-  } catch (e) {
-    return errorPage(res, 502, 'Couldn\'t reach this site', `${escHTML(url.hostname)} didn't respond. It may be down, or the address may be wrong.`);
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+  if (hasBody) {
+    headers.origin = (ref || url).origin;
+    if (req.headers['content-length']) headers['content-length'] = req.headers['content-length'];
+    else headers['transfer-encoding'] = 'chunked';
   }
 
-  const out = {};
-  up.headers.forEach((v, k) => { if (!DROP_RES.has(k)) out[k] = v; });
-  out['access-control-allow-origin'] = '*';
-  if (out.location) out.location = prox(out.location, url).replace(/&amp;/g, '&');
-  res.statusCode = up.status;
+  let up;
+  try { up = await upstream(url, req.method, headers, hasBody ? req : null); }
+  catch (e) { return errorPage(res, 502, 'Couldn\'t reach this site', `${escHTML(url.hostname)} didn't respond. It may be down, or the address may be wrong.`); }
+  res.on('close', () => { if (!up.complete) up.destroy(); });
+  up.on('error', () => res.destroy());
 
-  const type = (up.headers.get('content-type') || '').toLowerCase();
-  const len = +(up.headers.get('content-length') || 0);
+  const h = up.headers, status = up.statusCode;
+  const out = {};
+  for (const k in h) if (!DROP_RES.has(k)) out[k] = h[k];
+  out['access-control-allow-origin'] = '*';
+  if (out.location) out.location = proxPlain(String(out.location), url);
+  res.statusCode = status;
+
+  const type = String(h['content-type'] || '').toLowerCase();
+  const len = +(h['content-length'] || 0);
+  const upEnc = String(h['content-encoding'] || '').trim().toLowerCase();
   const isHTML = type.includes('text/html');
   const isCSS = type.includes('text/css');
+  const bodyless = req.method === 'HEAD' || status === 204 || status === 304;
 
-  if ((isHTML || isCSS) && req.method !== 'HEAD' && len <= MAX_REWRITE && up.body) {
-    const buf = Buffer.from(await up.arrayBuffer());
+  // A link that downloads a file: tell Nimbus to save it in Downloads instead of showing it.
+  if (nav && req.method === 'GET' && status === 200 && !isHTML && isDownload(h, type)) {
+    up.destroy();
+    return send(res, 200, downloadStub(url.href, fileName(h, url)), 'text/html; charset=utf-8');
+  }
+
+  if ((isHTML || isCSS) && !bodyless && len <= MAX_REWRITE) {
+    let buf;
+    try { buf = await decode(await readAll(up, MAX_REWRITE), upEnc); }
+    catch { return errorPage(res, 502, 'Couldn\'t load this page', 'The site sent something Nimbus couldn\'t read. Try reloading.'); }
     const cs = (type.match(/charset=([\w-]+)/) || [])[1] || 'utf-8';
     let text;
     try { text = new TextDecoder(cs).decode(buf); } catch { text = buf.toString('utf8'); }
     const body = isHTML ? rewriteHTML(text, url.href) : rewriteCSS(text, url.href);
     out['content-type'] = (isHTML ? 'text/html' : 'text/css') + '; charset=utf-8';
     if (isHTML) out['cache-control'] = 'no-store';
-    return compress(req, res, out, Buffer.from(body));
+    const ttl = isCSS && cacheable && status === 200 ? freshFor(h) : 0;
+    return compress(req, res, out, Buffer.from(body), ttl ? (b, hd) => cachePut(key, { status, headers: { ...hd }, body: b, exp: Date.now() + ttl }) : null);
   }
 
-  res.writeHead(up.status, out);
-  if (!up.body || req.method === 'HEAD') return res.end();
-  Readable.fromWeb(up.body).on('error', () => res.destroy()).pipe(res);
+  // Everything else streams straight through, still compressed if the site compressed it.
+  let src = up;
+  if (upEnc) { out['content-encoding'] = upEnc; if (len) out['content-length'] = len; }
+  else if (!bodyless && gzipOK(req) && COMPRESSIBLE.test(type) && (len === 0 || len > 1024)) {
+    src = up.pipe(zlib.createGzip({ level: 4 }));
+    out['content-encoding'] = 'gzip'; out.vary = 'Accept-Encoding';
+  } else if (len) out['content-length'] = len;
+  res.writeHead(status, out);
+  if (bodyless) { up.resume(); return res.end(); }
+
+  const ttl = cacheable && status === 200 && len > 0 && len <= ITEM_MAX ? freshFor(h) : 0;
+  if (ttl) {
+    const parts = [];
+    src.on('data', c => parts.push(c));
+    src.on('end', () => { const b = Buffer.concat(parts); delete out['content-length']; cachePut(key, { status, headers: out, body: b, exp: Date.now() + ttl }); });
+  }
+  src.on('error', () => res.destroy());
+  src.pipe(res);
 }
 
 /* ---------- rate limit (keeps an open proxy from being overloaded) ---------- */
