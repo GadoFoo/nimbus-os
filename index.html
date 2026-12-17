@@ -270,7 +270,7 @@ body:not(.noanim) .sw i{transition:left .12s}
 .cgpt{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
 .cgpv{position:relative;flex:1;min-height:0}.cgpv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .cgcover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(60% 60% at 50% 40%,#123526,#05080c);z-index:2;color:#cfe;text-align:center;padding:20px}
-.cgcover[hidden]{display:none}.cgcover img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px #000a}
+.cgcover[hidden],.cgcover [hidden]{display:none}.cgcover img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px #000a}
 .cgcover i{width:34px;height:34px;border:3px solid #ffffff30;border-top-color:#3fbf7f;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .cgm{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:12.5px;color:#a9b6c4}
@@ -1333,7 +1333,7 @@ function cloudApp(b,w){
   <div class="cgx">${CLOUD.map((g,k)=>card(g[0],g[2],`https://www.xbox.com/play/games/${slug(g[0])}/${g[1]}`,'',k,g[3])).join('')}</div>
   <p class="cgn2">Xbox's player site doesn't run inside other pages yet, so these open in a new tab. Fortnite is free with a Microsoft account; other Xbox games need Game Pass Ultimate or a copy you own.</p></div>
   <div class="cgp" hidden><div class="cgpb"><button data-p="back">← All games</button><span class="cgpt"></span><button data-p="reload">Restart</button><button data-p="fs">Full screen</button></div>
-   <div class="cgpv"><iframe title="Game" allow="fullscreen; autoplay; gamepad; clipboard-write; encrypted-media; pointer-lock; keyboard-map"></iframe><div class="cgcover"><img alt=""><i></i><p></p></div></div></div>`;
+   <div class="cgpv"><iframe title="Game" allow="fullscreen; autoplay; gamepad; clipboard-write; encrypted-media; pointer-lock; keyboard-map"></iframe><div class="cgcover"><img alt=""><i></i><p></p><button class="gfnbtn cgnt" hidden>Play in a new tab</button></div></div></div>`;
  const grid=b.querySelector('.ngx');
  /* In-app player: the game page loads through the fast engine (Scramjet) in this window, Nimbus presses its Play button,
     then shows only the game area. */
@@ -1348,7 +1348,7 @@ function cloudApp(b,w){
  async function startGame(g){
   cur=g;const job={};run=job;
   home.hidden=true;pv.hidden=false;b.scrollTop=0;pv.querySelector('.cgpt').textContent=g[0];
-  cover.hidden=false;cover.querySelector('img').src=icon(g);msg.textContent='Starting '+g[0]+'…';
+  cover.hidden=false;cover.querySelector('i').hidden=false;cover.querySelector('.cgnt').hidden=true;cover.querySelector('img').src=icon(g);msg.textContent='Starting '+g[0]+'…';
   w.title(g[0]+' - Cloud Gaming');if(!w.max)setMax(w,true);
   const sj=await startFast();if(run!==job)return;
   if(!sj){msg.textContent="Cloud games need Nimbus's fast engine, which this browser can't run. Opening the game in a new tab instead.";window.open('https://now.gg/apps/'+g[1],'_blank','noopener');return}
@@ -1368,6 +1368,10 @@ function cloudApp(b,w){
     if(!job.shown){job.shown=1;setTimeout(()=>{if(run===job)cover.hidden=true},800)}}
    else if(n%5==0&&/allow ads|ad.?blocker/i.test((d.body.innerText||'').slice(0,4000)))
     job.blocked=1,msg.textContent='now.gg plays a short ad before each game to keep it free, and an ad blocker on this device is stopping it. Allow ads for this site, then press Restart.';
+   if(n%5==0&&/unexpected error has occurred/i.test((d.body.innerText||'').slice(0,3000))){
+    // now.gg refused the session (it doesn't start games for traffic from cloud servers)
+    clearInterval(t);cover.hidden=false;cover.querySelector('i').hidden=true;cover.querySelector('.cgnt').hidden=false;
+    msg.textContent="now.gg won't start "+g[0]+" through this server. Press the button to play it in its own tab — it's still free, no account needed.";return}
    if(++n>150&&!job.shown&&!job.blocked){cover.hidden=true;clearInterval(t)}
   },400);
   w.cl.push(()=>clearInterval(t));
@@ -1383,6 +1387,7 @@ function cloudApp(b,w){
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;
   const n=e.target.closest('[data-now]');
   if(n){if(!ADV)return;e.preventDefault();startGame(NOWGG[+n.dataset.now]);return}
+  if(e.target.closest('.cgnt')&&cur){window.open('https://now.gg/apps/'+cur[1],'_blank','noopener');return}
   const pb=e.target.closest('[data-p]');
   if(pb){const a=pb.dataset.p;if(a=='back')stopGame();else if(a=='reload'&&cur)startGame(cur);else if(a=='fs')(pv.requestFullscreen||pv.webkitRequestFullscreen||(()=>{})).call(pv);return}
   const a=e.target.closest('[data-gfn]');if(!a)return;
