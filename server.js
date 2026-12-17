@@ -439,6 +439,59 @@ function limited(req) {
   return n > RATE;
 }
 
+
+/* ---------- bundled browser-game assets ---------- */
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const STATIC_TYPES = {
+  '.html':'text/html; charset=utf-8','.htm':'text/html; charset=utf-8',
+  '.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8',
+  '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8',
+  '.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp',
+  '.gif':'image/gif','.svg':'image/svg+xml','.ico':'image/x-icon',
+  '.wasm':'application/wasm','.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav',
+  '.mp4':'video/mp4','.webm':'video/webm','.woff':'font/woff','.woff2':'font/woff2',
+  '.ttf':'font/ttf','.data':'application/octet-stream','.bin':'application/octet-stream',
+  '.unityweb':'application/octet-stream','.xml':'application/xml','.txt':'text/plain; charset=utf-8'
+};
+function servePublic(req, res) {
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return false; }
+  if (pathname.startsWith('/truffled/')) pathname = '/arcade/truffled/' + pathname.slice('/truffled/'.length);
+  else if (pathname.startsWith('/covers/')) pathname = '/arcade/truffled-covers/' + pathname.slice('/covers/'.length);
+  if (!pathname.startsWith('/arcade/')) return false;
+  const file = path.resolve(PUBLIC_DIR, '.' + pathname);
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) return false;
+  let st;
+  try { st = fs.statSync(file); } catch { return false; }
+  if (!st.isFile()) return false;
+  const type = STATIC_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  const headers = { 'content-type': type, 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
+    'cache-control': /\.(html?|json)$/i.test(file) ? 'no-cache' : 'public, max-age=604800, immutable' };
+  const range = req.headers.range;
+  if (range) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (m) {
+      let start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2]));
+      let end = m[2] && m[1] ? Number(m[2]) : st.size - 1;
+      if (start <= end && start < st.size) {
+        end = Math.min(end, st.size - 1);
+        headers['content-range'] = `bytes ${start}-${end}/${st.size}`;
+        headers['content-length'] = end - start + 1;
+        res.writeHead(206, headers);
+        if (req.method === 'HEAD') return res.end(), true;
+        fs.createReadStream(file, { start, end }).pipe(res);
+        return true;
+      }
+      res.writeHead(416, { 'content-range': `bytes */${st.size}` }); res.end(); return true;
+    }
+  }
+  headers['content-length'] = st.size;
+  res.writeHead(200, headers);
+  if (req.method === 'HEAD') return res.end(), true;
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
+
 /* ---------- server ---------- */
 const server = http.createServer(async (req, res) => {
   try {
@@ -475,6 +528,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(gz ? pageGz : page);
     }
     if (u === '/favicon.ico') return send(res, 204, '');
+    if (servePublic(req, res)) return;
     if (ADVANCED) {
       if (u === '/sw.js') return send(res, 200, SW_JS, 'application/javascript; charset=utf-8', { 'cache-control': 'no-cache' });
       const q = u.split('?')[0];
