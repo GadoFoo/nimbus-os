@@ -249,6 +249,9 @@ body:not(.noanim) .sw i{transition:left .12s}
 .cgc h3{margin:0;font-size:17px}
 .cgc p{margin:0;color:#a9b6c4;font-size:13.5px;flex:1}
 .cgc a{align-self:flex-start;margin-top:6px;background:var(--c);color:#fff;text-decoration:none;padding:7px 16px;font-weight:600}
+.cgc .cgp,.cgc .cgn{background:var(--c);color:#fff;text-decoration:none;padding:7px 16px;font-weight:600;margin:0;align-self:auto}
+.cgc .cgn{background:transparent;border:2px solid var(--c);padding:5px 14px}
+.cgc .cgd{background:none;padding:0;margin-top:8px;font-weight:400;font-size:13px;color:#a9b6c4;text-decoration:underline}
 .cgt{padding:0 18px 18px;color:#a9b6c4;font-size:13.5px}
 .cgt li{margin:3px 0}
 
@@ -823,7 +826,7 @@ function browserApp(b,w,arg){
   <button class="ib" data-a="b" title="Back" aria-label="Back">${G.back}</button><button class="ib" data-a="f" title="Forward" aria-label="Forward">${G.fwd}</button><button class="ib" data-a="r" title="Reload" aria-label="Reload">${G.reload}</button><button class="ib" data-a="h" title="Home" aria-label="Home">${G.home}</button>
   <form class="ab">${G.search}<input name="q" placeholder="Search Google or type a web address" spellcheck="false" autocomplete="off" aria-label="Address and search bar"></form>
   <a class="ib ext" target="_blank" rel="noopener" href="https://www.google.com/" title="Open in a new tab" aria-label="Open in a new tab">${G.ext}</a></div>
-  <div class="bn" hidden><span class="bnt"></span> <a target="_blank" rel="noopener">Open it in a new tab</a></div>
+  <div class="bn" hidden><span class="bnt"></span> <a target="_blank" rel="noopener">Open the real site directly</a></div>
   <div class="bv">
    <div class="bh"><h1>Search the web</h1>
     <form class="bs">${G.search}<input name="q" placeholder="Search Google or type a web address" autocomplete="off" aria-label="Search Google"><button>Go</button></form>
@@ -842,7 +845,7 @@ function browserApp(b,w,arg){
  }
  function show(){
   mode();
-  const c=H[i];inp.value=c?c.label:'';hm.hidden=!!c;bn.hidden=!c||(FRAMEBLOCK&&!PROXY);if(c)bn.querySelector('a').href=c.ext;ext.href=c?c.ext:'https://www.google.com/';
+  const c=H[i];inp.value=c?c.label:'';hm.hidden=!!c;bn.hidden=!c||(FRAMEBLOCK&&!PROXY);if(c)bn.querySelector('a').href=c.ext;ext.href=c?(PROXY&&c.u.startsWith(PROXY)?c.u:c.ext):'https://www.google.com/';
   depth=0;pend=0;lastURL=c?c.ext:'';
   if(!c){fr.hidden=true;bk.hidden=true;fr.removeAttribute('src');w.title('New tab - Browser');return}
   w.title((c.search?c.label+' - Google Search':c.label)+' - Browser');
@@ -857,7 +860,7 @@ function browserApp(b,w,arg){
   const url=e.data.url,title=String(e.data.title||'').slice(0,120);
   if(url!==lastURL){if(pend)pend=0;else depth++;lastURL=url}
   if(document.activeElement!==inp)inp.value=url;
-  if(/^https?:/i.test(url)){ext.href=url;bn.querySelector('a').href=url}
+  if(/^https?:/i.test(url)){ext.href=PROXY&&H[i]&&H[i].u.startsWith(PROXY)?PROXY+url:url;bn.querySelector('a').href=url}
   if(title)w.title(title+' - Browser');
  };
  addEventListener('message',onMsg);w.cl.push(()=>removeEventListener('message',onMsg));
@@ -967,10 +970,15 @@ function cloudApp(b,w){
   {n:'Boosteroid',u:'https://cloud.boosteroid.com/',d:'Paid cloud gaming that runs in Chrome. Play games you own on PC stores.',c:'#e0491b'},
  ];
  const c=navigator.connection;
- b.innerHTML=`<div class="cg2"><div class="cgh"><h1>Cloud Gaming</h1><p>Big games run on powerful servers and stream to you as video, so they play smoothly even on a low-end Chromebook. Each service opens in its own tab for the best frame rate.</p>
-  <div class="net"><span>Connection <b>${c&&c.effectiveType?esc(c.effectiveType.toUpperCase()):'Unknown'}</b></span><span>Speed <b>${c&&c.downlink?c.downlink+' Mbps':'Not reported'}</b></span><span>Ping <b>${c&&c.rtt!=null?c.rtt+' ms':'Not reported'}</b></span></div></div>
-  <div class="cgl">${S.map(x=>`<div class="cgc" style="--c:${x.c}"><h3>${x.n}</h3><p>${x.d}</p><a href="${x.u}" target="_blank" rel="noopener">Play ↗</a></div>`).join('')}</div>
-  <ul class="cgt"><li>Aim for 15 Mbps or more and a ping under 60 ms for smooth play.</li><li>Sit close to the Wi-Fi router, and close other tabs and downloads while you play.</li><li>Plug in a controller or use keyboard and mouse — both work in Chrome.</li></ul></div>`;
+ function render(){
+  b.innerHTML=`<div class="cg2"><div class="cgh"><h1>Cloud Gaming</h1><p>Big games run on powerful servers and stream to you as video, so they play smoothly even on a low-end device. ${PROXY?'Play opens the service in the Nimbus Browser through your server; New tab opens it through your server in its own tab.':'Each service opens in its own tab.'}</p>
+   <div class="net"><span>Connection <b>${c&&c.effectiveType?esc(c.effectiveType.toUpperCase()):'Unknown'}</b></span><span>Speed <b>${c&&c.downlink?c.downlink+' Mbps':'Not reported'}</b></span><span>Ping <b>${c&&c.rtt!=null?c.rtt+' ms':'Not reported'}</b></span></div></div>
+   <div class="cgl">${S.map((x,k)=>`<div class="cgc" style="--c:${x.c}"><h3>${x.n}</h3><p>${x.d}</p>${PROXY?`<div class="row" style="gap:8px;margin:6px 0 0;flex-wrap:wrap"><button class="cgp" data-k="${k}">Play</button><a class="cgn" href="${PROXY+x.u}" target="_blank" rel="noopener">New tab ↗</a></div><a class="cgd" href="${x.u}" target="_blank" rel="noopener">Not working? Open the real site</a>`:`<a href="${x.u}" target="_blank" rel="noopener">Play ↗</a>`}</div>`).join('')}</div>
+   <ul class="cgt"><li>Aim for 15 Mbps or more and a ping under 60 ms for smooth play.</li><li>Sit close to the Wi-Fi router, and close other tabs and downloads while you play.</li><li>Plug in a controller or use keyboard and mouse — both work in Chrome.</li></ul></div>`;
+ }
+ b.addEventListener('click',e=>{const p=e.target.closest('.cgp');if(p)webSearch(S[+p.dataset.k].u)});
+ browsers.add(render);w.cl.push(()=>browsers.delete(render));
+ render();
 }
 
 /* ---------- Snake ---------- */

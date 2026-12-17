@@ -28,14 +28,15 @@ Any host that runs Node works. For example, on Render:
 1. Put these three files in a GitHub repository.
 2. On render.com, create a **Web Service** from that repository.
 3. Build command: *(leave empty)* — Start command: `npm start`.
-4. Add an environment variable `ACCESS_KEY` with a password of your choice (recommended, see below).
+4. Optional: add an environment variable `ACCESS_KEY` to require a password (see below).
 
 Railway, Fly.io, Koyeb, or a VPS work the same way — run `npm start`; the server uses the
 `PORT` environment variable automatically.
 
-## Lock it with an access key (recommended when online)
+## Optional: lock it with an access key
 
-An open proxy on the internet will be found and abused by strangers. Set `ACCESS_KEY`:
+Without a key, anyone with your link can browse through your server. Each visitor is limited to
+900 proxied requests a minute (change it with `RATE_LIMIT`). To require a password, set `ACCESS_KEY`:
 
 ```
 ACCESS_KEY=pick-a-long-password node server.js

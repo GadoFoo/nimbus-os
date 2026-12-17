@@ -229,11 +229,23 @@ async function proxy(req, res, target) {
   Readable.fromWeb(up.body).on('error', () => res.destroy()).pipe(res);
 }
 
+/* ---------- rate limit (keeps an open proxy from being overloaded) ---------- */
+const RATE = +process.env.RATE_LIMIT || 900;          // proxied requests per visitor per minute
+const hits = new Map();
+setInterval(() => hits.clear(), 60000).unref();
+function limited(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const n = (hits.get(ip) || 0) + 1;
+  hits.set(ip, n);
+  return n > RATE;
+}
+
 /* ---------- server ---------- */
 const server = http.createServer(async (req, res) => {
   try {
     const u = req.url;
     if (u.startsWith('/p/')) {
+      if (limited(req)) return send(res, 429, 'Too many requests — wait a minute and try again.', 'text/plain; charset=utf-8', { 'retry-after': '60' });
       if (KEY) {
         if (!u.startsWith(PREFIX)) return errorPage(res, 403, 'Locked', 'Unlock Nimbus with your access key first.');
         return await proxy(req, res, u.slice(PREFIX.length));

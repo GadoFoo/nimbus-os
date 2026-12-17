@@ -6,6 +6,3 @@ services:
     buildCommand: echo "No build step"
     startCommand: node server.js
     healthCheckPath: /nimbus-proxy/status
-    envVars:
-      - key: ACCESS_KEY
-        sync: false
