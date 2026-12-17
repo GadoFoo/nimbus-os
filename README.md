@@ -1,7 +1,7 @@
 # Nimbus OS
 
 A lightweight Windows 10–style desktop that runs in any browser: phones, old PCs, Chromebooks.
-It includes games, a file system, custom wallpapers, and a built-in web proxy so websites open
+It includes a file system, custom wallpapers, and a built-in web proxy so websites open
 inside the Browser window.
 
 ## Files
