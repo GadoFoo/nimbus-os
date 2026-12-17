@@ -1,29 +1,58 @@
-# Nimbus OS + Game Library
+# Nimbus OS
 
-This build adds the Truffled and CKV browser-game collections to the Nimbus OS desktop.
+A lightweight Windows 10–style desktop that runs in any browser: phones, old PCs, Chromebooks.
+It includes a file system, custom wallpapers, and a built-in web proxy so websites open
+inside the Browser window.
 
-## Run locally
-- Install Node.js 18 or newer.
-- Run `npm install`.
-- Run `npm start`.
-- Open `http://localhost:8080`.
+## Files
 
-## Game Library
-Open the **Game Library** desktop icon or Start menu tile. It includes:
-- Search across both game collections.
-- Filter by Truffled or CKV.
-- Launch supported browser games in an embedded player.
-- Fullscreen mode.
-- Favorites (right-click a game card to toggle favorite).
-- A Cloud Gaming tab with links/embedded attempts for Xbox Cloud Gaming, GeForce NOW, and Amazon Luna.
+- `index.html` — the whole desktop (works on its own, without the proxy)
+- `server.js` — hosts the desktop and runs the proxy (no dependencies)
+- `package.json` — lets hosting services start the server with `npm start`
 
-The bundled browser games are served from `public/arcade`. Do not remove that folder when deploying.
+## Run it on your own computer
 
-## Cloud gaming note
-The cloud tab does not host game streams. Actual PC/console streaming is supplied by each provider and may require an account, subscription, supported region, and controller. Providers can block iframe embedding; use **Open service** if an embedded player is refused. Nimbus cannot bypass provider sign-in or iframe restrictions.
+You need [Node.js](https://nodejs.org) 18 or newer.
 
-## Deploy
-Deploy the complete project folder to a Node.js host such as Railway or Render. Use `npm install` as the build command and `npm start` as the start command. Make sure the host has enough disk space for the bundled game assets (approximately 436 MB before compression).
+```
+node server.js
+```
 
-## Existing Nimbus features
-The original Nimbus desktop and proxy server are retained. `ACCESS_KEY` can still be set as an environment variable to protect proxy access.
+Then open http://localhost:8080. To use it from your phone on the same Wi-Fi, open
+`http://<your computer's local IP>:8080` on the phone.
+
+## Put it online (works on every device, anywhere)
+
+Any host that runs Node works. For example, on Render:
+
+1. Put these three files in a GitHub repository.
+2. On render.com, create a **Web Service** from that repository.
+3. Build command: *(leave empty)* — Start command: `npm start`.
+4. Optional: add an environment variable `ACCESS_KEY` to require a password (see below).
+
+Railway, Fly.io, Koyeb, or a VPS work the same way — run `npm start`; the server uses the
+`PORT` environment variable automatically.
+
+## Optional: lock it with an access key
+
+Without a key, anyone with your link can browse through your server. Each visitor is limited to
+900 proxied requests a minute (change it with `RATE_LIMIT`). To require a password, set `ACCESS_KEY`:
+
+```
+ACCESS_KEY=pick-a-long-password node server.js
+```
+
+The Browser app asks for the key once per device, then remembers it.
+
+## What the proxy does and doesn't do
+
+- Typed web addresses load through your server, so sites that normally refuse to be embedded
+  open inside the Browser window. The address bar, back and forward follow along.
+- Google searches use Google's own embeddable search page (Google blocks searches made from servers).
+- The server refuses to open local or private network addresses, so it can't be used to reach
+  devices on your network.
+- On a public host, each proxied site runs isolated from Nimbus, so it can't read your saved
+  files or notes. When you run the server on your own computer or home network, Chrome won't let
+  isolated frames load from local addresses, so isolation is off there.
+- Logins and sites with heavy bot protection (banks, some streaming and social sites) may not work
+  through the proxy. Some sites rate-limit proxy traffic. Use the "Open it in a new tab" link for those.

@@ -461,7 +461,6 @@ const APPS={
  notepad:{n:'Notepad',i:'notepad',w:620,h:440,f:notepadApp,single:1},
  calc:{n:'Calculator',i:'calc',w:330,h:500,f:calcApp},
  settings:{n:'Settings',i:'settings',w:720,h:520,f:settingsApp,single:1},
- games:{n:'Game Library',i:'games',w:1040,h:700,f:gamesApp,single:1,c:'#176b9b'},
 };
 const PINS=['browser','explorer','notepad','settings'];
 
@@ -656,7 +655,7 @@ $('#start .list').innerHTML='<h3>Most used</h3>'+['browser','explorer','notepad'
  sorted.map(id=>{const L=APPS[id].n[0].toUpperCase();const h=L!==letter?`<div class="lt">${L}</div>`:'';letter=L;return h+li(id)}).join('');
 function li(id){return`<button class="li" data-open="${id}">${I[APPS[id].i]}<span>${esc(APPS[id].n)}</span></button>`}
 const tile=(id,cls='',label)=>`<button class="tl ${cls}" data-open="${id}" style="background:${APPS[id].c||'var(--acc)'}">${I[APPS[id].i]}<span>${esc(label||APPS[id].n)}</span></button>`;
-$('#start .tiles').innerHTML=`<h3>Productivity</h3><div class="tg">${tile('browser','wide','Search Google')}<div class="tl live" aria-label="Clock"></div>${tile('explorer')}${tile('notepad')}${tile('calc')}${tile('settings')}${tile('games','wide','Game Library')}<button class="tl" data-open="explorer" data-arg="documents" style="background:#5a6b7d">${I.doc}<span>Documents</span></button><button class="tl" data-open="explorer" data-arg="pc" style="background:#2d7d9a">${I.pc}<span>This PC</span></button></div>`;
+$('#start .tiles').innerHTML=`<h3>Productivity</h3><div class="tg">${tile('browser','wide','Search Google')}<div class="tl live" aria-label="Clock"></div>${tile('explorer')}${tile('notepad')}${tile('calc')}${tile('settings')}<button class="tl" data-open="explorer" data-arg="documents" style="background:#5a6b7d">${I.doc}<span>Documents</span></button><button class="tl" data-open="explorer" data-arg="pc" style="background:#2d7d9a">${I.pc}<span>This PC</span></button></div>`;
 document.querySelectorAll('#start .tg>*').forEach((t,k)=>t.style.setProperty('--i',k));
 const rails=[G.user,G.docs,G.pics,G.gear,G.power];document.querySelectorAll('.rail button').forEach((b,i)=>b.innerHTML=rails[i]);
 $('#sb').onclick=()=>toggle('#start');
@@ -672,7 +671,7 @@ const qIn=$('#q'),sp=$('#sp');let spSel=0,spItems=[];
 function webSearch(q){const bw=W.filter(w=>w.id=='browser').pop();if(bw){restore(bw);bw.go(q)}else openApp('browser',q)}
 function renderSearch(){
  const q=qIn.value.trim(),ql=q.toLowerCase();
- if(!q){spItems=[];sp.innerHTML=`<h3>Quick start</h3>${['browser','explorer','games','notepad','calc','settings'].map(li).join('')}`;return}
+ if(!q){spItems=[];sp.innerHTML=`<h3>Quick start</h3>${['browser','explorer','notepad','calc','settings'].map(li).join('')}`;return}
  const apps=Object.keys(APPS).filter(id=>!APPS[id].hide).filter(id=>APPS[id].n.toLowerCase().includes(ql));
  spItems=[...apps.map(id=>({app:id})),{web:q}];spSel=Math.min(spSel,spItems.length-1);
  sp.innerHTML=(apps.length?'<h3>Best match</h3>':'')+spItems.map((it,i)=>it.app?
@@ -745,7 +744,6 @@ const DESK=[
  {n:'Notepad',i:'notepad',o:()=>openApp('notepad')},
  {n:'Calculator',i:'calc',o:()=>openApp('calc')},
  {n:'Settings',i:'settings',o:()=>openApp('settings')},
- {n:'Game Library',i:'games',o:()=>openApp('games')},
 ];
 const icons=$('#icons');
 icons.innerHTML=DESK.map((d,k)=>`<button class="di" data-k="${k}" style="--i:${k}">${I[d.i]}<span>${esc(d.n)}</span></button>`).join('');
@@ -1138,72 +1136,6 @@ function settingsApp(b,w,arg){
  w.arg=a=>{if(a){sec=a;render()}};
  w.cfgHook=render;
  if(arg)sec=arg;render();
-}
-
-/* ---------- Game Library + Cloud Gaming ---------- */
-function gamesApp(b,w,arg){
- b.innerHTML=`<style>
- .ga{height:100%;display:flex;flex-direction:column;background:#f5f7fa;color:#17202a;font:14px/1.4 Segoe UI,system-ui,sans-serif}
- .gahead{padding:14px 16px;background:linear-gradient(120deg,#102b45,#176b9b);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px}
- .gahead h1{font-size:21px;margin:0}.gahead small{opacity:.8}
- .gatabs{display:flex;gap:6px;padding:10px 14px;background:#fff;border-bottom:1px solid #dce3ea}
- .gatabs button,.gafilter button{padding:8px 13px;border-radius:7px;background:#edf2f6;color:#24394b}
- .gatabs button.on,.gafilter button.on{background:#176b9b;color:#fff}
- .gacontent{padding:14px;overflow:auto;flex:1;min-height:0}
- .gasearch{width:100%;height:38px;border:1px solid #ccd6df;border-radius:8px;padding:0 12px;background:white;color:#17202a}
- .gafilter{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
- .gagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
- .gacard{border:1px solid #dce3ea;border-radius:10px;overflow:hidden;background:white;text-align:left;box-shadow:0 2px 6px #142a3b0d;min-width:0}
- .gacard:hover{border-color:#3186b8;transform:translateY(-1px)}
- .gacard img{width:100%;height:100px;object-fit:cover;background:#dce5ec;display:block}
- .ganoimg{height:100px;display:grid;place-items:center;background:linear-gradient(135deg,#163a58,#2992b9);color:#fff;font-size:28px}
- .gatxt{padding:8px}.gatxt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gatxt small{color:#71808d}
- .gaplayer{display:flex;flex-direction:column;height:100%;min-height:400px;background:#101820;border-radius:10px;overflow:hidden}
- .gaplaybar{display:flex;align-items:center;gap:8px;padding:8px;background:#1c2b38;color:white}
- .gaplaybar strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .gaplaybar button{padding:7px 10px;background:#31485b;border-radius:6px;color:white}
- .gaplayer iframe{width:100%;height:100%;flex:1;border:0;background:#000}
- .gacloud{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
- .gacloudcard{background:#fff;border:1px solid #dce3ea;border-radius:12px;padding:16px}
- .gacloudcard h3{margin:0 0 6px}.gacloudcard p{color:#526271;min-height:58px}
- .gacloudcard button{background:#176b9b;color:white;border-radius:7px;padding:9px 12px;margin:4px 6px 0 0}
- .ganote{color:#526271;font-size:12px;margin-top:12px}
- @media(max-width:520px){.gahead{align-items:flex-start;flex-direction:column}.gagrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
- </style><div class="ga"><div class="gahead"><div><h1>Game Library</h1><small>Browser games · Truffled + CKV collections</small></div><div class="ganum">Loading library…</div></div>
- <nav class="gatabs"><button class="on" data-tab="library">All games</button><button data-tab="favorites">Favorites</button><button data-tab="cloud">Cloud gaming</button></nav>
- <main class="gacontent"><input class="gasearch" placeholder="Search games…" aria-label="Search games"><div class="gafilter"><button class="on" data-source="All">All sources</button><button data-source="Truffled">Truffled</button><button data-source="CKV">CKV</button></div><div class="gagrid"></div></main></div>`;
- const q=s=>b.querySelector(s),content=q('.gacontent'),search=q('.gasearch');
- let games=[],tab='library',source='All',favs=new Set(JSON.parse(get('gameFavorites')||'[]'));
- function tabs(){q('.gatabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab))}
- function render(){
-  tabs();
-  if(tab==='cloud'){
-   content.innerHTML=`<div class="gacloud">
-    <section class="gacloudcard"><h3>Xbox Cloud Gaming</h3><p>Stream supported Xbox titles with a compatible subscription and controller.</p><button data-cloud="https://www.xbox.com/play">Try embedded player</button><button data-external="https://www.xbox.com/play">Open service</button></section>
-    <section class="gacloudcard"><h3>NVIDIA GeForce NOW</h3><p>Stream supported PC games from your connected game libraries.</p><button data-cloud="https://play.geforcenow.com/">Try embedded player</button><button data-external="https://play.geforcenow.com/">Open service</button></section>
-    <section class="gacloudcard"><h3>Amazon Luna</h3><p>Cloud-streaming service. Availability and subscriptions depend on your region.</p><button data-cloud="https://luna.amazon.com/">Try embedded player</button><button data-external="https://luna.amazon.com/">Open service</button></section>
-   </div><p class="ganote">Cloud services may block embedding or require sign-in, subscriptions, supported regions, and a controller. If a provider refuses to load here, use its Open service link. Actual streaming is provided by the service, not hosted by Nimbus.</p>`;
-   return;
-  }
-  content.innerHTML=`<input class="gasearch" placeholder="Search games…" aria-label="Search games" value="${esc(search.value)}"><div class="gafilter"><button class="${source==='All'?'on':''}" data-source="All">All sources</button><button class="${source==='Truffled'?'on':''}" data-source="Truffled">Truffled</button><button class="${source==='CKV'?'on':''}" data-source="CKV">CKV</button></div><div class="gagrid"></div>`;
-  const s=content.querySelector('.gasearch'),g=content.querySelector('.gagrid');
-  const draw=()=>{const term=s.value.trim().toLowerCase();const rows=games.filter(x=>(source==='All'||x.source===source)&&(tab!=='favorites'||favs.has(x.url))&&x.name.toLowerCase().includes(term));g.innerHTML=rows.slice(0,1000).map(x=>`<button class="gacard" data-game="${esc(x.url)}">${x.image?`<img loading="lazy" src="${esc(x.image)}" alt="">`:`<div class="ganoimg">▶</div>`}<div class="gatxt"><b>${esc(x.name)}</b><small>${x.source}</small></div></button>`).join('')||'<p>No games match your search.</p>'};
-  s.addEventListener('input',draw);content.querySelectorAll('[data-source]').forEach(x=>x.onclick=()=>{source=x.dataset.source;render()});draw();
- }
- function play(game){
-  content.innerHTML=`<div class="gaplayer"><div class="gaplaybar"><strong>${esc(game.name)}</strong><button data-back>Back to library</button><button data-full>Fullscreen</button></div><iframe title="${esc(game.name)}" src="${esc(game.url)}" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
-  content.querySelector('[data-back]').onclick=render;
-  content.querySelector('[data-full]').onclick=()=>{const f=content.querySelector('iframe');f.requestFullscreen?.().catch(()=>{})};
-  w.title(game.name+' - Game Library');
- }
- q('.gatabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(!t)return;tab=t.dataset.tab;render()});
- content.addEventListener('click',e=>{
-  const card=e.target.closest('[data-game]');if(card){const game=games.find(x=>x.url===card.dataset.game);if(game)play(game);return}
-  const c=e.target.closest('[data-cloud]');if(c){const url=c.dataset.cloud;content.innerHTML=`<div class="gaplayer"><div class="gaplaybar"><strong>Cloud gaming service</strong><button data-cloudback>Back</button><button data-cloudfull>Fullscreen</button><button data-external="${url}">Open service</button></div><iframe title="Cloud gaming service" src="${url}" allow="fullscreen; autoplay; gamepad; encrypted-media; picture-in-picture" allowfullscreen></iframe></div><p class="ganote">If the provider blocks embedding, choose Open service. Sign-in and subscriptions are handled by the provider.</p>`;content.querySelector('[data-cloudback]').onclick=render;content.querySelector('[data-cloudfull]').onclick=()=>content.querySelector('iframe').requestFullscreen?.().catch(()=>{});return}
-  const ex=e.target.closest('[data-external]');if(ex)window.open(ex.dataset.external,'_blank','noopener');
- });
- content.addEventListener('contextmenu',e=>{const card=e.target.closest('[data-game]');if(!card)return;e.preventDefault();const game=games.find(x=>x.url===card.dataset.game);if(!game)return;if(favs.has(game.url))favs.delete(game.url);else favs.add(game.url);put('gameFavorites',JSON.stringify([...favs]));toast('Favorites',favs.has(game.url)?'Added to favorites.':'Removed from favorites.',I.games)});
- fetch('/arcade/catalog.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(data=>{games=data.games||[];q('.ganum').textContent=games.length.toLocaleString()+' games available';render()}).catch(()=>{q('.ganum').textContent='Library unavailable';content.innerHTML='<p>Could not load the game catalog. Check the public/arcade folder on the Nimbus server.</p>'});
 }
 
 /* ---------- boot ---------- */
