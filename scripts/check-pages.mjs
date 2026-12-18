@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+/*
+ * Smoke test for a Cloudflare Pages build of Nimbus OS.
+ *
+ *   npm run build:pages
+ *   npm start                                    (backend on :8080, stands in for Render)
+ *   npx wrangler pages dev dist --port 8788 --binding BACKEND_URL=http://127.0.0.1:8080
+ *   node scripts/check-pages.mjs http://127.0.0.1:8788
+ *
+ * Or against a real deployment:  node scripts/check-pages.mjs https://<project>.pages.dev
+ * Checks every catalog game and cover, caching headers, MIME types, legacy paths, and that
+ * backend routes (status, /p/ proxy, referer fallback, /wisp/ WebSocket) reach the backend.
+ */
+const BASE = (process.argv[2] || 'http://127.0.0.1:8788').replace(/\/$/, '');
+const SKIP_NET = process.argv.includes('--no-external');
+let failures = 0, passes = 0;
+const ok = (cond, msg) => { if (cond) passes++; else { failures++; console.log('  FAIL ' + msg); } };
+const get = (p, init = {}) => fetch(BASE + p, { redirect: 'manual', ...init });
+
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const it = items[i++]; await fn(it); } }));
+}
+
+console.log('Checking ' + BASE);
+
+// 1. Desktop page
+let r = await get('/');
+ok(r.status === 200, `/ -> ${r.status}`);
+ok(/text\/html/.test(r.headers.get('content-type')), '/ content-type ' + r.headers.get('content-type'));
+ok(/no-cache/.test(r.headers.get('cache-control') || ''), '/ cache-control ' + r.headers.get('cache-control'));
+const html = await r.text();
+ok(html.includes('Game Library'), '/ does not look like Nimbus OS');
+
+// 2. Catalog
+r = await get('/arcade/catalog.json');
+ok(r.status === 200, `catalog -> ${r.status}`);
+ok(/max-age=300/.test(r.headers.get('cache-control') || ''), 'catalog cache-control ' + r.headers.get('cache-control'));
+const catalog = await r.json();
+const games = catalog.games || [];
+ok(games.length > 0, 'catalog has no games');
+console.log(`  catalog: ${games.length} games`);
+
+// 3. Every game page and cover loads directly (no redirect hop), with the right type
+const badGames = [], badCovers = [];
+await pool(games, 24, async g => {
+  const gr = await get(encodeURI(decodeURI(g.url)), { method: 'GET' });
+  if (gr.status !== 200 || !/text\/html/.test(gr.headers.get('content-type') || '')) badGames.push(`${g.name} ${g.url} -> ${gr.status} ${gr.headers.get('content-type')} ${gr.headers.get('location') || ''}`);
+  await gr.arrayBuffer().catch(() => {});
+  if (g.image) {
+    const ir = await get(encodeURI(decodeURI(g.image)), { method: 'HEAD' });
+    if (ir.status !== 200 || !/^image\//.test(ir.headers.get('content-type') || '')) badCovers.push(`${g.name} ${g.image} -> ${ir.status} ${ir.headers.get('content-type')}`);
+  }
+});
+ok(!badGames.length, `${badGames.length} games failed:\n    ` + badGames.slice(0, 20).join('\n    '));
+ok(!badCovers.length, `${badCovers.length} covers failed:\n    ` + badCovers.slice(0, 20).join('\n    '));
+console.log(`  games ok: ${games.length - badGames.length}/${games.length}, covers ok: ${games.filter(g => g.image).length - badCovers.length}/${games.filter(g => g.image).length}`);
+
+// 4. Caching + MIME for game assets
+const firstTruffled = games.find(g => g.url.startsWith('/arcade/truffled/'));
+if (firstTruffled) {
+  r = await get(encodeURI(decodeURI(firstTruffled.url)));
+  ok(/max-age=86400/.test(r.headers.get('cache-control') || ''), 'game cache-control ' + r.headers.get('cache-control'));
+  ok(!!r.headers.get('etag'), 'game has no ETag');
+  const etag = r.headers.get('etag'); await r.arrayBuffer();
+  if (etag) { const r2 = await get(encodeURI(decodeURI(firstTruffled.url)), { headers: { 'if-none-match': etag } }); ok(r2.status === 304, 'revalidation did not return 304 but ' + r2.status); }
+}
+const cover = games.find(g => g.image);
+if (cover) { r = await get(encodeURI(decodeURI(cover.image)), { method: 'HEAD' }); ok(/max-age=604800/.test(r.headers.get('cache-control') || ''), 'cover cache-control ' + r.headers.get('cache-control')); }
+for (const [p, type] of [['/sw.js', 'javascript'], ['/scramjet/scramjet.js', 'javascript'], ['/controller/controller.api.js', 'javascript'],
+  ['/controller/controller.sw.js', 'javascript'], ['/libcurl/index.js', 'javascript']]) {
+  r = await get(p, { method: 'HEAD' });
+  ok(r.status === 200 && (r.headers.get('content-type') || '').includes(type), `${p} -> ${r.status} ${r.headers.get('content-type')}`);
+  ok(/no-cache/.test(r.headers.get('cache-control') || ''), `${p} cache-control ${r.headers.get('cache-control')}`);
+}
+r = await get('/arcade/truffled/vampiresurvivorswebport/index.html', { method: 'HEAD' });
+ok(r.status === 404, 'held-back game should not be deployed, got ' + r.status);
+
+// 5. Old .html address still works (redirects once to the clean address)
+const ckv = games.find(g => g.url.startsWith('/arcade/ckv/'));
+if (ckv) { r = await get(ckv.url + '.html', { method: 'HEAD' }); ok([301, 308].includes(r.status) && r.headers.get('location'), `${ckv.url}.html -> ${r.status}`); }
+
+// 6. Legacy aliases served from the CDN
+r = await get('/truffled/2048/', { method: 'HEAD' });
+ok(r.status === 200, '/truffled/2048/ -> ' + r.status);
+r = await get('/covers/2048.webp', { method: 'HEAD' });
+ok(r.status === 200 && /image/.test(r.headers.get('content-type') || ''), '/covers/2048.webp -> ' + r.status);
+
+// 7. Backend routes go through the Function to the Node server
+r = await get('/nimbus-proxy/status', { headers: { 'cache-control': 'no-cache' } });
+const status = r.status === 200 ? await r.json() : null;
+ok(status && (status.ok || status.locked), 'nimbus-proxy/status -> ' + r.status);
+console.log('  backend status: ' + JSON.stringify(status));
+if (status && status.ok && !SKIP_NET) {
+  r = await get(status.prefix + 'https:/example.com/', { headers: { 'sec-fetch-dest': 'iframe', accept: 'text/html' } });
+  const body = await r.text();
+  ok(r.status === 200 && body.includes('Example Domain') && body.includes('nimbus'), 'classic proxy /p/ -> ' + r.status);
+  r = await get('/some/asset.js', { headers: { referer: BASE + status.prefix + 'https:/example.com/page' } });
+  ok(r.status === 307 && (r.headers.get('location') || '').includes('/p/https:/example.com/some/asset.js'), 'referer fallback -> ' + r.status + ' ' + r.headers.get('location'));
+}
+if (status && status.advanced) {
+  const ws = new WebSocket(BASE.replace(/^http/, 'ws') + '/wisp/');
+  const opened = await new Promise(res => { ws.onopen = () => res(true); ws.onerror = () => res(false); setTimeout(() => res(false), 20000); });
+  let gotData = false;
+  if (opened) { ws.binaryType = 'arraybuffer'; gotData = await new Promise(res => { ws.onmessage = () => res(true); setTimeout(() => res(false), 5000); }); }
+  ok(opened, 'Wisp WebSocket did not open through the Function');
+  ok(gotData, 'Wisp server sent no initial frame');
+  try { ws.close(); } catch {}
+}
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

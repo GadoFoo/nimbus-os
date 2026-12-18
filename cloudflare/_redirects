@@ -1,0 +1,4 @@
+# Older catalog paths that server.js still accepts. Served from the CDN (status 200 = rewrite,
+# the address in the browser does not change). Copied to dist/_redirects by the build.
+/truffled/*  /arcade/truffled/:splat  200
+/covers/*    /arcade/truffled-covers/:splat  200

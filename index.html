@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nimbus OS</title>
+<link rel="icon" href="data:,">
 <meta name="claude:search" content="Nimbus OS is a lightweight web desktop styled after Windows 10 that runs smoothly on phones, old PCs and Chromebooks. It has a taskbar, Start menu with live tiles, draggable windows, a browser that searches Google and opens sites through its own proxy, File Explorer with downloads saved in the browser, Notepad, Calculator and custom wallpapers.">
 <style>
 :root{--acc:#0078d7;--acl:color-mix(in srgb,var(--acc) 55%,#fff);--bar:#101418;--menu:#1c2026;--f:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color-scheme:light}
@@ -493,7 +494,7 @@ async function downloadToNimbus(url,name){
  if(dlBusy.has(url))return;dlBusy.add(url);
  toast('Downloading',(name||urlName(url)||'File')+' is being saved to Downloads…',I.downloads);
  try{
-  const r=await fetch(PROXY+url);if(!r.ok)throw new Error(r.status);
+  const r=await fetch(viaProxy(url));if(!r.ok)throw new Error(r.status);
   const b=await r.blob(),t=(b.type||'').split(';')[0];
   await saveFiles([new File([b],cleanName(name||cdName(r.headers.get('content-disposition'))||urlName(url),t),{type:t})]);
  }catch(e){toast('Download failed',"Couldn't download this file. The site may not allow it.",I.downloads)}
@@ -804,6 +805,8 @@ addEventListener('keyup',e=>{if(active&&!active.min&&active.keyup&&!typing(e.tar
 
 /* ---------- Browser ---------- */
 let FRAMEBLOCK=false,PROXY=null,PROXY_LOCKED=false;
+// "/p/https:/site/..." (one slash after the scheme): CDNs such as Cloudflare don't route paths containing "//". The server accepts both forms.
+const viaProxy=u=>PROXY+String(u).replace(/^(https?):\/\//i,'$1:/');
 // Chrome won't let isolated (sandboxed) frames load from local-network servers, so only isolate on public hosts.
 const LOCALNET=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|\[f[cd])/i.test(location.hostname)||/\.(local|lan|home|localhost)$/i.test(location.hostname);const browsers=new Set();
 document.addEventListener('securitypolicyviolation',e=>{if(!PROXY&&/frame|child/.test(e.violatedDirective)&&!FRAMEBLOCK){FRAMEBLOCK=true;browsers.forEach(f=>f())}});
@@ -872,7 +875,7 @@ function toURL(q){
  else if(!/\s/.test(q)&&/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q))real=label='https://'+q;
  else{const e=encodeURIComponent(q);real='https://www.google.com/search?q='+e;label=q;search=1;
   return{u:'https://www.google.com/search?igu=1&q='+e,ext:real,label,search}}
- return{u:PROXY?PROXY+real:real,ext:real,label,search};
+ return{u:PROXY?viaProxy(real):real,ext:real,label,search};
 }
 function browserApp(b,w,arg){
  b.innerHTML=`<div class="br"><div class="bt">
@@ -922,7 +925,7 @@ function browserApp(b,w,arg){
   const url=d.url,title=String(d.title||'').slice(0,120);
   if(url!==lastURL){if(pend)pend=0;else depth++;lastURL=url}
   if(document.activeElement!==inp)inp.value=url;
-  if(/^https?:/i.test(url)){ext.href=PROXY&&H[i]&&H[i].u.startsWith(PROXY)?PROXY+url:url;bn.querySelector('a').href=url}
+  if(/^https?:/i.test(url)){ext.href=PROXY&&H[i]&&H[i].u.startsWith(PROXY)?viaProxy(url):url;bn.querySelector('a').href=url}
   if(title)w.title(title+' - Browser');
  };
  addEventListener('message',onMsg);w.cl.push(()=>removeEventListener('message',onMsg));

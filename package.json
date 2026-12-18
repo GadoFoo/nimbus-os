@@ -4,7 +4,11 @@
   "description": "A lightweight Windows 10-style web desktop with games, files and a built-in web proxy.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:pages": "node scripts/build-pages.mjs",
+    "rights:report": "node scripts/build-pages.mjs --report",
+    "preview:pages": "npx --yes wrangler@4 pages dev dist --port 8788",
+    "deploy:pages": "npx --yes wrangler@4 pages deploy dist"
   },
   "engines": {
     "node": ">=18"
