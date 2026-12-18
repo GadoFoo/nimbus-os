@@ -456,20 +456,37 @@ const STATIC_TYPES = {
 function servePublic(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return false; }
+
+  // Keep the catalog URLs stable while serving the game collections from their
+  // actual repository folders. Render runs server.js from the repository root.
+  const roots = [
+    ['/arcade/truffled/', path.join(__dirname, 'Nimbus-Truffled-Games', 'public', 'arcade', 'truffled')],
+    ['/arcade/truffled-covers/', path.join(__dirname, 'Nimbus-Truffled-Games', 'public', 'arcade', 'truffled-covers')],
+    ['/arcade/ckv-covers/', path.join(__dirname, 'Nimbus-CKV-games', 'ckv-main', 'covers')],
+    ['/arcade/ckv/', path.join(__dirname, 'Nimbus-CKV-games', 'ckv-main', 'ckv')],
+    ['/arcade/', path.join(PUBLIC_DIR, 'arcade')]
+  ];
+  // Older catalog aliases are retained for compatibility.
   if (pathname.startsWith('/truffled/')) pathname = '/arcade/truffled/' + pathname.slice('/truffled/'.length);
   else if (pathname.startsWith('/covers/')) pathname = '/arcade/truffled-covers/' + pathname.slice('/covers/'.length);
-  if (!pathname.startsWith('/arcade/')) return false;
-  const file = path.resolve(PUBLIC_DIR, '.' + pathname);
-  if (!file.startsWith(PUBLIC_DIR + path.sep)) return false;
-  let st;
-  try { st = fs.statSync(file); } catch { return false; }
-  if (!st.isFile()) return false;
+
+  let file = null;
+  for (const [prefix, root] of roots) {
+    if (!pathname.startsWith(prefix)) continue;
+    const relative = pathname.slice(prefix.length);
+    const candidate = path.resolve(root, relative);
+    if (candidate !== root && !candidate.startsWith(root + path.sep)) return false;
+    try { if (fs.statSync(candidate).isFile()) { file = candidate; break; } } catch {}
+  }
+  if (!file) return false;
+
+  const st = fs.statSync(file);
   const type = STATIC_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const headers = { 'content-type': type, 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
-    'cache-control': /\.(html?|json)$/i.test(file) ? 'no-cache' : 'public, max-age=604800, immutable' };
+    'cache-control': /\\.(html?|json)$/i.test(file) ? 'no-cache' : 'public, max-age=604800, immutable' };
   const range = req.headers.range;
   if (range) {
-    const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+    const m = /^bytes=(\\d*)-(\\d*)$/.exec(range);
     if (m) {
       let start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2]));
       let end = m[2] && m[1] ? Number(m[2]) : st.size - 1;
