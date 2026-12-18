@@ -103,7 +103,7 @@ Then open http://127.0.0.1:8788 and run `node scripts/check-pages.mjs http://127
 
 | Path | Browser cache |
 |---|---|
-| `/`, `/index.html` | `no-cache`: always revalidated (304 when unchanged), so updates show immediately |
+| `/`, `/index.html` | 5 minutes, then refreshed in the background (Pages sends no ETag for HTML, so `no-cache` would re-download it on every visit) |
 | `/arcade/catalog.json` | 5 minutes, then served stale while refreshing |
 | Covers | 7 days |
 | Game files (`/arcade/truffled/*`, `/arcade/ckv/*`) | 1 day, then revalidated with the ETag (no re-download if unchanged) |

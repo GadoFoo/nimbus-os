@@ -28,7 +28,7 @@ console.log('Checking ' + BASE);
 let r = await get('/');
 ok(r.status === 200, `/ -> ${r.status}`);
 ok(/text\/html/.test(r.headers.get('content-type')), '/ content-type ' + r.headers.get('content-type'));
-ok(/no-cache/.test(r.headers.get('cache-control') || ''), '/ cache-control ' + r.headers.get('cache-control'));
+ok(/max-age=300/.test(r.headers.get('cache-control') || ''), '/ cache-control ' + r.headers.get('cache-control'));
 const html = await r.text();
 ok(html.includes('Game Library'), '/ does not look like Nimbus OS');
 
@@ -61,10 +61,15 @@ const firstTruffled = games.find(g => g.url.startsWith('/arcade/truffled/'));
 if (firstTruffled) {
   r = await get(encodeURI(decodeURI(firstTruffled.url)));
   ok(/max-age=86400/.test(r.headers.get('cache-control') || ''), 'game cache-control ' + r.headers.get('cache-control'));
-  ok(!!r.headers.get('etag'), 'game has no ETag');
-  const etag = r.headers.get('etag'); await r.arrayBuffer();
-  if (etag) { const r2 = await get(encodeURI(decodeURI(firstTruffled.url)), { headers: { 'if-none-match': etag } }); ok(r2.status === 304, 'revalidation did not return 304 but ' + r2.status); }
+  await r.arrayBuffer();
 }
+// Game scripts carry an ETag, so an unchanged file comes back as a 304 instead of a download.
+// (Pages sends no ETag for HTML pages; those rely on max-age instead.)
+const asset = '/arcade/truffled/2048/js/grid.js';
+r = await get(asset);
+const etag = r.headers.get('etag'); await r.arrayBuffer();
+ok(r.status === 200 && !!etag, `${asset} -> ${r.status}, ETag ${etag}`);
+if (etag) { const r2 = await get(asset, { headers: { 'if-none-match': etag } }); ok(r2.status === 304, 'revalidation did not return 304 but ' + r2.status); }
 const cover = games.find(g => g.image);
 if (cover) { r = await get(encodeURI(decodeURI(cover.image)), { method: 'HEAD' }); ok(/max-age=604800/.test(r.headers.get('cache-control') || ''), 'cover cache-control ' + r.headers.get('cache-control')); }
 for (const [p, type] of [['/sw.js', 'javascript'], ['/scramjet/scramjet.js', 'javascript'], ['/controller/controller.api.js', 'javascript'],

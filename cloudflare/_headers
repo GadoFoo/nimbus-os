@@ -1,16 +1,19 @@
 # Cloudflare Pages response headers. Copied to dist/_headers by scripts/build-pages.mjs.
 # Cloudflare's edge cache is purged automatically on every deploy; these rules control the
-# visitor's browser cache. Pages also sends an ETag, so after max-age the browser revalidates
-# with a tiny 304 instead of downloading a file again unless it actually changed.
+# visitor's browser cache. For scripts, images and other files Pages also sends an ETag, so
+# after max-age the browser revalidates with a tiny 304 instead of downloading the file again.
+# HTML pages get no ETag from Pages, so they rely on max-age + stale-while-revalidate instead.
 
 /*
   X-Content-Type-Options: nosniff
 
-# The desktop page: always check for a new version (cheap 304 when unchanged).
+# The desktop page: opens instantly from the browser cache and is refreshed in the background;
+# a new version reaches visitors within 5 minutes. (no-cache would re-download it on every
+# visit, because Pages sends no ETag for HTML.)
 /
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
 /index.html
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
 
 # Catalog: refresh every 5 minutes, show the cached copy instantly while refreshing.
 /arcade/catalog.json
