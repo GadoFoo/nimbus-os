@@ -483,10 +483,10 @@ function servePublic(req, res) {
   const st = fs.statSync(file);
   const type = STATIC_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const headers = { 'content-type': type, 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
-    'cache-control': /\\.(html?|json)$/i.test(file) ? 'no-cache' : 'public, max-age=604800, immutable' };
+    'cache-control': /\.(html?|json)$/i.test(file) ? 'no-cache' : 'public, max-age=604800, immutable' };
   const range = req.headers.range;
   if (range) {
-    const m = /^bytes=(\\d*)-(\\d*)$/.exec(range);
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range);
     if (m) {
       let start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2]));
       let end = m[2] && m[1] ? Number(m[2]) : st.size - 1;
