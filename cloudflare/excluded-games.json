@@ -1,0 +1,43 @@
+{
+  "_readme": [
+    "Games listed here are NOT copied into the Cloudflare Pages build (dist/) and are removed from the Pages copy of the catalog.",
+    "Nothing in the repository is deleted or changed: the source files stay where they are.",
+    "Each rule is a regular expression tested against a normalised title key: the catalog name, lower-cased, with everything",
+    "except a-z and 0-9 removed and a trailing 'webport' or 'game' dropped (e.g. 'Balatro, Webport' -> 'balatro', 'Celestegame' -> 'celeste').",
+    "If you hold the rights or written permission to distribute a title, add its key to 'allow' and rebuild.",
+    "Run `npm run rights:report` to regenerate CLOUDFLARE_RIGHTS_REVIEW.md after editing this file."
+  ],
+  "allow": [],
+  "excludeAllWebports": true,
+  "webportReason": "Unofficial web port: a third-party conversion of a game, not published by the game's developer.",
+  "rules": [
+    {
+      "reason": "Console / handheld ROM, ROM hack or decompilation (Nintendo)",
+      "patterns": [
+        "^pokemon(red|blue|yellow|gold|silver|crystal|ruby|sapphire|emerald|firered|leafgreen|diamond|pearl|platinum|heartgold|soulsilver|black2?|white2?|stadium2?|snap|unbound|gaia|quetzal|ultraviolet|florasky|shinygoldsigma|megamoemon|dreamstonemysteries|swordandshieldultimateplus|academylifeforever)$",
+        "^(sm64.*|supermario64.*|supermariobros[23]?|newsupermariobros|supermariogalaxyds|mariokart.*|marioparty.*|mariotennis|papermario|drmario|jumbomario)$",
+        "^(thelegendofzelda.*|ocarinaoftime)$",
+        "^(kirby.*|metroid.*|donkeykong|supersmashbros|warioware.*|rhythmheaven|tomodachicollection|animalcrossing.*|banjokazooie)$"
+      ]
+    },
+    {
+      "reason": "Console / handheld ROM (Sony, Sega, Capcom, Konami, Square Enix and other publishers)",
+      "patterns": [
+        "^(crashbandicoot[0-9]?|parappatherapper[0-9]?|umjammerlammy|vibribbon|pacmanworld[0-9]?|residentevil[0-9]?|silenthill|slienthill|finalfantasyvii|metalgearsolid|persona2|revelationspersona|serialexperimentslain|danganronpa[0-9]?)$",
+        "^(tonyhawksproskater4|legostarwars|legobatman.*|megaman|castlevania.*|mortalkombatadvance|gtaadvance|gtachinatownwars|maxpayne|beemoviegame|beemovie|cookingmama[0-9]?|taikonotatsujini?|rayman|supermonkeyball.*)$",
+        "^(sonic[1-4]|soniccd|sonic3dblast|sonicr|sonicjam|sonicadvance|sonicclassiccollection|sonicmania|sonicerazor|sonicthehedgehog.*)$",
+        "^touhou[1-5].*$"
+      ]
+    },
+    {
+      "reason": "Retail / paid commercial PC, console or app-store game",
+      "patterns": [
+        "^(gta.*|grandtheftauto.*|callofduty.*|cod4.*|halflife.*|counterstrike(08|16|162)|portal|quake.*|doom(2|3|64)|diablo[0-9]?|fallout[0-9]?|baldursgate[0-9]?|ageofempires|tomclancys.*)$",
+        "^(minecraft.*|terraria|stardewvalley|celeste|hollowknight.*|silksong|cuphead|undertale|undertale10thanniversary|deltarune|balatro|vampiresurvivors|hotlinemiami|pizzatower.*|ultrakill|untitledgoosegame|gettingoverit|geometrydash.*)$",
+        "^(plantsvszombies.*|pvz[0-9]?|btd[56]|bloonstd[56]|bloonstd6|angrybirdsepic|fruitninja|jetpackjoyride|templerun2|crossyroads?|doodlejump|badpiggies|amongus|plagueinc|plaugeinc|peopleplayground|slimeranchers?|webfishing|raft|repo|brotato.*|buckshotroulette|peggle|supermeatboy)$",
+        "^(thebindingofissacrebirth|thebindingofisaacrebirth|fnaf[1-4]?|fnaf4halloween|fnafsisterslocation|fnafsisterlocation|fnafultimatecustomnight|fnafucn|bendy.*|baldisbasicsplus|papersplease|omori|oneshot.*|needystreameroverload|fez|domekeeper|starbound|coffeetalk|ironlung)$",
+        "^(kindergarten[123]|thatsnotmyneighbou?r|deadplate|fearstofathom.*|beatblock|peaksofyore|pikuniku|crueltysquad|nubbysnumberfactory|cloverpit|youronlymoveishustle.*|tattletail|miside|amandatheadventurer|classof09.*|whosyourdaddy|candycrush|brawlstars|survivorio|gorillatag)$"
+      ]
+    }
+  ]
+}

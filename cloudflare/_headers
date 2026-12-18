@@ -1,0 +1,41 @@
+# Cloudflare Pages response headers. Copied to dist/_headers by scripts/build-pages.mjs.
+# Cloudflare's edge cache is purged automatically on every deploy; these rules control the
+# visitor's browser cache. Pages also sends an ETag, so after max-age the browser revalidates
+# with a tiny 304 instead of downloading a file again unless it actually changed.
+
+/*
+  X-Content-Type-Options: nosniff
+
+# The desktop page: always check for a new version (cheap 304 when unchanged).
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# Catalog: refresh every 5 minutes, show the cached copy instantly while refreshing.
+/arcade/catalog.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+# Cover images: change rarely. Same lifetime server.js used (7 days).
+/arcade/truffled-covers/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+/arcade/ckv-covers/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=604800
+
+# Game files (HTML, scripts, WebAssembly, audio, sprites). Kept for a day, then revalidated with
+# the ETag, so updated games reach players within a day and unchanged ones are never re-downloaded.
+/arcade/truffled/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/arcade/ckv/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# Scramjet client files must stay in step with sw.js and the Render server, so always revalidate
+# (same as server.js did).
+/sw.js
+  Cache-Control: no-cache
+/scramjet/*
+  Cache-Control: no-cache
+/controller/*
+  Cache-Control: no-cache
+/libcurl/*
+  Cache-Control: no-cache

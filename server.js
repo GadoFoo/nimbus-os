@@ -103,6 +103,10 @@ function freshFor(h) {
 }
 
 /* ---------- URL rewriting ---------- */
+// Proxy addresses are written "/p/https:/site/..." (one slash after the scheme): paths containing
+// "//" are not routed reliably by CDNs such as Cloudflare, which merge or refuse empty segments.
+// fixScheme() below turns them back into normal URLs, and the old "//" form is still accepted.
+const slim = href => href.replace(/^(https?):\/\//i, '$1:/');
 const SKIP = /^(data:|blob:|javascript:|mailto:|tel:|about:|#)/i;
 function prox(u, base) {
   if (u == null) return u;
@@ -111,7 +115,7 @@ function prox(u, base) {
   let a;
   try { a = new URL(t.replace(/&amp;/g, '&'), base); } catch { return u; }
   if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
-  return PREFIX + a.href.replace(/&/g, '&amp;');
+  return PREFIX + slim(a.href).replace(/&/g, '&amp;');
 }
 const proxPlain = (u, base) => { const r = prox(u, base); return r == null ? r : r.replace(/&amp;/g, '&'); };
 
@@ -124,7 +128,7 @@ function rewriteCSS(css, base) {
 function clientScript(realURL) {
   // Runs inside every proxied page before its own scripts.
   return `<script>(function(){var R=${JSON.stringify(realURL).replace(/</g, '\\u003c')},P=${JSON.stringify(PREFIX)};
-function px(u){try{if(u==null)return u;u=String(u);if(/^(data:|blob:|javascript:|about:|#)/i.test(u)||u.indexOf(P)===0||u.indexOf(location.origin+P)===0)return u;var a=new URL(u,R);if(!/^https?:$/.test(a.protocol))return u;return P+a.href}catch(e){return u}}
+function px(u){try{if(u==null)return u;u=String(u);if(/^(data:|blob:|javascript:|about:|#)/i.test(u)||u.indexOf(P)===0||u.indexOf(location.origin+P)===0)return u;var a=new URL(u,R);if(!/^https?:$/.test(a.protocol))return u;return P+a.href.replace(/^(https?):\\/\\//i,'$1:/')}catch(e){return u}}
 try{var f=window.fetch;if(f)window.fetch=function(i,o){try{if(typeof i==='string'||i instanceof URL)i=px(i);else if(i&&i.url&&i.url.indexOf(location.origin+P)!==0)i=new Request(px(i.url),i)}catch(e){}return f.call(this,i,o)}}catch(e){}
 try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=px(u);return xo.apply(this,arguments)}}catch(e){}
 try{if(navigator.sendBeacon){var sb=navigator.sendBeacon.bind(navigator);navigator.sendBeacon=function(u,d){return sb(px(u),d)}}}catch(e){}
@@ -135,7 +139,7 @@ var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,
 try{document.cookie}catch(e){var jar={};Object.defineProperty(document,'cookie',{get:function(){return Object.keys(jar).map(function(k){return k+'='+jar[k]}).join('; ')},set:function(v){var kv=String(v).split(';')[0],i=kv.indexOf('=');if(i>0)jar[kv.slice(0,i).trim()]=kv.slice(i+1)},configurable:true})}
 function mem(){var s={};return{getItem:function(k){return k in s?s[k]:null},setItem:function(k,v){s[k]=String(v)},removeItem:function(k){delete s[k]},clear:function(){s={}},key:function(i){return Object.keys(s)[i]||null},get length(){return Object.keys(s).length}}}
 ['localStorage','sessionStorage'].forEach(function(k){try{window[k].length}catch(e){try{Object.defineProperty(window,k,{value:mem(),configurable:true})}catch(e2){}}});
-function cur(){var p=location.pathname+location.search+location.hash;return p.indexOf(P)===0?p.slice(P.length):R}
+function cur(){var p=location.pathname+location.search+location.hash;return p.indexOf(P)===0?p.slice(P.length).replace(/^(https?):\\/(?!\\/)/i,'$1://'):R}
 function tell(){try{if(parent!==window)parent.postMessage({nimbus:1,url:cur(),title:document.title},'*')}catch(e){}}
 document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');var n=px(h);if(n!==h)a.setAttribute('href',n);if(a.target&&a.target!=='_self')a.target='_self'},true);
 function rl(u){try{var a=new URL(u,location.href).href,o=location.origin+P;return a.indexOf(o)===0?a.slice(o.length).replace(/^(https?):\\/(?!\\/)/i,'$1://'):a}catch(e){return u}}
@@ -421,12 +425,23 @@ function serveAsset(req, res, dir, name) {
   res.end(req.method === 'HEAD' ? undefined : gz ? a.gz : a.raw);
   return true;
 }
-const SW_JS = `importScripts("/controller/controller.sw.js");
-addEventListener("fetch", e => { if ($scramjetController.shouldRoute(e)) e.respondWith($scramjetController.route(e)); });
-`;
+const SW_JS = require('./lib/sw-source.js');
 const wispOpen = new Map();
 const WISP_PER_IP = +process.env.WISP_PER_IP || 12;
-function clientIP(req) { return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); }
+// When the site is served through Cloudflare Pages, every request reaches Render from Cloudflare's
+// network. The Pages Function passes the visitor's real address in x-nimbus-client-ip, signed with
+// the shared EDGE_SECRET, so the per-visitor limits below keep working. Without EDGE_SECRET set,
+// nothing changes from before.
+const EDGE_SECRET = process.env.EDGE_SECRET || '';
+const EDGE_HASH = EDGE_SECRET ? crypto.createHash('sha256').update(EDGE_SECRET).digest() : null;
+function fromEdge(req) {
+  const s = req.headers['x-nimbus-edge'];
+  return !!(EDGE_HASH && typeof s === 'string' && crypto.timingSafeEqual(crypto.createHash('sha256').update(s).digest(), EDGE_HASH));
+}
+function clientIP(req) {
+  if (req.headers['x-nimbus-client-ip'] && fromEdge(req)) return String(req.headers['x-nimbus-client-ip']).trim();
+  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+}
 
 /* ---------- rate limit (keeps an open proxy from being overloaded) ---------- */
 const RATE = +process.env.RATE_LIMIT || 900;          // proxied requests per visitor per minute
@@ -554,7 +569,7 @@ const server = http.createServer(async (req, res) => {
     // A proxied page asked for "/something" — send it to the site it came from.
     const ref = realFromReferer(req);
     if (ref) {
-      res.writeHead(307, { location: PREFIX + new URL(u, ref.origin).href, 'cache-control': 'no-store' });
+      res.writeHead(307, { location: PREFIX + slim(new URL(u, ref.origin).href), 'cache-control': 'no-store' });
       return res.end();
     }
     errorPage(res, 404, 'Not found', 'Nothing lives at this address.');

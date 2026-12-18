@@ -1,0 +1,16 @@
+# Cloudflare Pages project configuration for Nimbus OS (static site + Pages Function).
+# Cloudflare Pages reads this file on every Git deploy. See CLOUDFLARE.md.
+#
+# This is NOT a Worker running server.js: Pages cannot run a Node.js server. server.js keeps
+# running on Render; dist/_worker.js (from cloudflare/_worker.js) forwards backend routes to it.
+name = "nimbus-os"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-09-01"
+
+[vars]
+# Where the Node.js backend (proxy, Scramjet/Wisp relay, access key) runs.
+BACKEND_URL = "https://nimbus-os-lwoz.onrender.com"
+
+# Secret (do not put it in this file): EDGE_SECRET
+#   set it in Cloudflare (Pages project > Settings > Variables and Secrets, type "Secret")
+#   AND on Render (Environment) to the same random value.
