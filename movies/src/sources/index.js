@@ -45,6 +45,18 @@ export const PROVIDERS = [
   [/^fubo/i, { home: 'https://www.fubo.tv/' }],
   [/^philo/i, { home: 'https://www.philo.com/' }],
   [/^sling/i, { home: 'https://www.sling.com/' }],
+  [/^spectrum/i, { home: 'https://watch.spectrum.net/' }],
+  [/^flixfling/i, { home: 'https://www.flixfling.com/' }],
+  [/^fx ?now|^fx\b/i, { home: 'https://www.fxnetworks.com/' }],
+  [/^vix\b/i, { home: 'https://vix.com/' }],
+  [/^tnt\b/i, { home: 'https://www.tntdrama.com/' }],
+  [/^tbs\b/i, { home: 'https://www.tbs.com/' }],
+  [/^tru ?tv/i, { home: 'https://www.trutv.com/' }],
+  [/^screambox/i, { home: 'https://www.screambox.com/' }],
+  [/^shout/i, { home: 'https://watch.shout-tv.com/' }],
+  [/^cineverse/i, { home: 'https://www.cineverse.com/' }],
+  [/^fawesome/i, { home: 'https://fawesome.tv/' }],
+  [/^flixhouse/i, { home: 'https://www.flixhouse.com/' }],
 ];
 
 export function officialUrl(providerName, title) {
