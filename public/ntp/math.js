@@ -837,108 +837,112 @@ export function compileFn(src, deg) {
 
 /* ======================================================================== UI */
 
-export const ICON = (id = 'nmathg') => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7cff"/><stop offset="1" stop-color="#2cc8ea"/></linearGradient><linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#${id})"/><rect width="64" height="64" rx="18" fill="url(#${id}h)"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M21 14.5v13M14.5 21h13M36.5 21h13M16.8 38.3l8.4 8.4M25.2 38.3l-8.4 8.4M36.5 39h13M36.5 46h13"/></g></svg>`;
+export const ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2563eb"/><g fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round"><path d="M21 13.5v14M14 20.5h14M36 20.5h14M16.3 37.8l9.4 9.4M25.7 37.8l-9.4 9.4M36 38.8h14M36 46.2h14"/></g></svg>`;
 
 const EXAMPLES = [
-  ['2x + 5 = 17', 'Linear equation'], ['x^2 - 5x + 6 = 0', 'Quadratic'], ['3/4 + 5/6', 'Fractions'],
-  ['(2 + 3) × 4^2 - 10', 'Order of operations'], ['15% of 80', 'Percent'], ['factor 360', 'Prime factors'],
+  ['2x + 5 = 17', 'Linear equation'], ['x^2 - 5x + 6 = 0', 'Quadratic equation'], ['3/4 + 5/6', 'Fractions'],
+  ['(2 + 3) × 4^2 - 10', 'Order of operations'], ['15% of 80', 'Percentages'], ['factor 360', 'Prime factors'],
   ['gcd(48, 180)', 'Greatest common divisor'], ['sqrt(72)', 'Simplify a root'], ['derivative of x^3 - 4x', 'Derivative'],
-  ['12 is what percent of 48', 'Percent'], ['expand (x + 3)(x - 2)', 'Expand'], ['sin(30) + cos(60)', 'Trig (degrees)'],
+  ['12 is what percent of 48', 'Percentages'], ['expand (x + 3)(x - 2)', 'Expand'], ['sin(30) + cos(60)', 'Trigonometry'],
 ];
 const KEYS = [['x', 'x'], ['x²', '^2'], ['^', '^'], ['√', 'sqrt('], ['π', 'π'], ['(', '('], [')', ')'], ['×', '×'], ['÷', '÷'], ['=', '=']];
-const COLORS = ['#a594ff', '#3fd3f2', '#ffb454'];
+const COLORS = ['#3b82f6', '#f59e0b', '#10b981'];
 
 const CSS = `
-.nmath{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:rgba(5,6,12,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .22s ease}
-.nmath.in{opacity:1}
-.nmath-sheet{position:relative;display:flex;flex-direction:column;width:min(1040px,100%);height:min(860px,100%);border-radius:24px;background:linear-gradient(180deg,#141826,#0f121c);border:1px solid rgba(255,255,255,.09);box-shadow:0 40px 120px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden;transform:translateY(18px) scale(.985);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
-.nmath.in .nmath-sheet{transform:none}
-.nmath-hd{display:flex;align-items:center;gap:16px;padding:16px 18px 14px 20px;border-bottom:1px solid rgba(255,255,255,.07)}
-.nmath-brand{display:flex;align-items:center;gap:12px;flex:1}
-.nmath-brand svg{width:40px;height:40px;flex:none;filter:drop-shadow(0 6px 14px rgba(120,100,255,.35))}
-.nmath-brand h2{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
-.nmath-brand p{margin:1px 0 0;font-size:12.5px;color:var(--ntp-mu)}
-.nmath-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05)}
-.nmath-tabs button{padding:7px 16px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--ntp-mu);transition:background .15s,color .15s}
-.nmath-tabs button:hover{color:var(--ntp-tx)}
-.nmath-tabs button[aria-selected=true]{background:rgba(255,255,255,.1);color:var(--ntp-tx);box-shadow:0 1px 0 rgba(255,255,255,.08) inset}
-.nmath-hbtn{display:grid;place-items:center;min-width:38px;height:38px;padding:0 10px;border-radius:11px;color:var(--ntp-mu);font-size:12.5px;font-weight:700;letter-spacing:.04em;transition:background .15s,color .15s}
-.nmath-hbtn:hover{background:rgba(255,255,255,.08);color:var(--ntp-tx)}
-.nmath-hbtn svg{width:18px;height:18px}
-.nmath-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.nmath{--bg:#0e0f11;--s1:#15161a;--s2:#1c1e22;--ln:#26282d;--ln2:#34373d;--tx:#ececec;--mu:#9a9ea8;--dim:#6b6f78;--ac:#3b82f6;
+ min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.nmath *{box-sizing:border-box}
+:where(.nmath) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.nmath :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.nmath-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:28px;height:60px;padding:0 max(20px,calc(50% - 540px));background:rgba(14,15,17,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
+.nmath-logo{display:flex;align-items:center;gap:10px;color:var(--tx);text-decoration:none;font-weight:650;font-size:16px;letter-spacing:-.01em}
+.nmath-logo svg{width:26px;height:26px}
+.nmath-tabs{display:flex;gap:22px;height:100%}
+.nmath-tabs button{position:relative;height:100%;color:var(--mu);font-size:14.5px;font-weight:500}
+.nmath-tabs button:hover{color:var(--tx)}
+.nmath-tabs button[aria-selected=true]{color:var(--tx)}
+.nmath-tabs button[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--tx);border-radius:2px}
+.nmath-ang{margin-left:auto;height:30px;padding:0 10px;border:1px solid var(--ln2)!important;border-radius:7px;color:var(--mu);font-size:12px!important;font-weight:600;letter-spacing:.05em}
+.nmath-ang:hover{color:var(--tx);border-color:#4a4e56!important}
+.nmath-pane{flex:1;width:100%;max-width:760px;margin:0 auto;padding:56px 20px 40px}
 .nmath-pane[hidden]{display:none}
-.nmath-scroll{flex:1;min-height:0;overflow:auto;padding:22px 24px 28px;-webkit-user-select:text;user-select:text}
-.nmath-ask{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 18px;border-radius:16px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);transition:border-color .15s,box-shadow .15s}
-.nmath-ask:focus-within{border-color:rgba(160,145,255,.65);box-shadow:0 0 0 4px rgba(140,120,255,.16)}
-.nmath-ask input{flex:1;height:42px;border:0;outline:0;background:none;font-size:18px;letter-spacing:.01em}
-.nmath-ask input::placeholder{color:var(--ntp-dim)}
-.nmath-go{height:42px;padding:0 20px;border-radius:12px;background:linear-gradient(135deg,#8f7cff,#3fb9e8);color:#fff;font-weight:650;font-size:14px;box-shadow:0 6px 18px rgba(110,100,255,.3);transition:transform .12s,filter .15s}
-.nmath-go:hover{filter:brightness(1.08)}.nmath-go:active{transform:scale(.97)}
-.nmath-keys{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
-.nmath-keys button{min-width:40px;height:34px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);font-size:15px;color:#d8dcef;transition:background .12s}
-.nmath-keys button:hover{background:rgba(255,255,255,.1)}
-.nmath-out{margin-top:20px}
-.nmath-err{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.25);color:#ffc2cc;font-size:14px}
-.nmath-card{padding:20px 22px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);animation:nmup .3s cubic-bezier(.2,.8,.2,1)}
-@keyframes nmup{from{opacity:0;transform:translateY(8px)}}
-.nmath-k{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ntp-mu)}
-.nmath-q{margin-top:6px;font-size:15px;color:#c9cee3;word-break:break-word}
-.nmath-ans{margin-top:10px;font-size:30px;font-weight:650;letter-spacing:-.01em;line-height:1.25;word-break:break-word;background:linear-gradient(90deg,#fff,#cfd5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.nmath-alt{margin-top:4px;color:var(--ntp-mu);font-size:15px}
-.nmath-note{margin-top:8px;color:var(--ntp-mu);font-size:13px}
-.nmath-steps{list-style:none;margin:18px 0 0;padding:0;counter-reset:s}
-.nmath-steps li{position:relative;padding:10px 0 10px 40px;border-top:1px solid rgba(255,255,255,.06);counter-increment:s}
-.nmath-steps li::before{content:counter(s);position:absolute;left:0;top:10px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(143,124,255,.16);color:#c7bdff;font-size:12.5px;font-weight:700}
-.nmath-steps .t{color:#aab1c9;font-size:13.5px}
-.nmath-steps .m{margin-top:3px;font-size:16.5px;color:#eef0fa;font-variant-numeric:tabular-nums;word-break:break-word}
-.nmath-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.nmath-chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font-size:13px;color:#dfe3f3;transition:background .15s,border-color .15s}
-.nmath-chip:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.16)}
+.nmath-pane[data-pane=graph]{max-width:1120px;padding-top:28px}
+.nmath-hero h1{margin:0;font-size:34px;line-height:1.15;font-weight:650;letter-spacing:-.025em}
+.nmath-hero p{margin:10px 0 28px;color:var(--mu);font-size:16px;max-width:560px}
+.nmath-ask{display:flex;align-items:center;gap:8px;height:60px;padding:0 8px 0 18px;border:1px solid var(--ln2);border-radius:12px;background:var(--s1);transition:border-color .15s,box-shadow .15s}
+.nmath-ask:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px rgba(59,130,246,.22)}
+.nmath-ask input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--tx);font:inherit;font-size:18px}
+.nmath-ask input::placeholder{color:var(--dim)}
+.nmath-ask input:focus-visible{outline:0}
+.nmath-go{height:44px;padding:0 20px;border-radius:8px;background:var(--tx)!important;color:#0e0f11!important;font-weight:600!important;font-size:14.5px;transition:opacity .15s}
+.nmath-go:hover{opacity:.88}
+.nmath-go:active{transform:translateY(1px)}
+.nmath-keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.nmath-keys button{min-width:38px;height:32px;padding:0 10px;border:1px solid var(--ln)!important;border-radius:7px;color:#c9ccd3;font-size:14.5px}
+.nmath-keys button:hover{background:var(--s2);border-color:var(--ln2)!important}
+.nmath-out{margin-top:26px}
+.nmath-out:empty{margin:0}
+.nmath-err{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid rgba(239,68,68,.35);border-radius:10px;background:rgba(239,68,68,.07);color:#fca5a5;font-size:14px}
+.nmath-err svg{flex:none;margin-top:2px}
+.nmath-card{padding:22px 24px;border:1px solid var(--ln);border-radius:12px;background:var(--s1);animation:nmathin .2s ease-out}
+@keyframes nmathin{from{opacity:0;transform:translateY(4px)}}
+.nmath-k{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.nmath-q{margin-top:4px;color:var(--mu);word-break:break-word}
+.nmath-ans{margin-top:10px;font-size:30px;font-weight:650;letter-spacing:-.015em;line-height:1.25;word-break:break-word;font-variant-numeric:tabular-nums}
+.nmath-alt{margin-top:2px;color:var(--mu)}
+.nmath-note{margin-top:6px;color:var(--dim);font-size:13.5px}
+.nmath-steps{list-style:none;margin:20px 0 0;padding:0;border-top:1px solid var(--ln);counter-reset:s}
+.nmath-steps li{display:grid;grid-template-columns:34px 1fr;padding:12px 0;border-bottom:1px solid var(--ln);counter-increment:s}
+.nmath-steps li::before{content:counter(s,decimal-leading-zero);color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;padding-top:1px}
+.nmath-steps .t{grid-column:2;color:var(--mu);font-size:14px}
+.nmath-steps .m{grid-column:2;margin-top:2px;font-size:16.5px;word-break:break-word;font-variant-numeric:tabular-nums}
+.nmath-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.nmath-chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border:1px solid var(--ln2)!important;border-radius:8px;font-size:13.5px;color:#d4d6db}
+.nmath-chip:hover{background:var(--s2)}
 .nmath-chip svg{width:15px;height:15px}
-.nmath-sec{margin:26px 0 10px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ntp-mu)}
-.nmath-ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.nmath-ex button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);text-align:left;transition:background .15s,border-color .15s,transform .15s}
-.nmath-ex button:hover{background:rgba(255,255,255,.07);border-color:rgba(160,145,255,.35);transform:translateY(-1px)}
-.nmath-ex b{font-weight:600;font-size:14.5px;color:#eef0fa}
-.nmath-ex small{font-size:12px;color:var(--ntp-mu)}
+.nmath-sec{display:flex;justify-content:space-between;align-items:baseline;margin:40px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.nmath-ex{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;border-top:1px solid var(--ln)}
+.nmath-ex button{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 2px;border-bottom:1px solid var(--ln)!important;text-align:left}
+.nmath-ex button:hover b{color:var(--ac)}
+.nmath-ex b{font-weight:500;font-size:15px;color:var(--tx);transition:color .12s}
+.nmath-ex small{color:var(--dim);font-size:13px;white-space:nowrap}
 .nmath-recent{display:flex;flex-wrap:wrap;gap:8px}
-.nmath-g{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr}
-.nmath-gside{padding:20px;border-right:1px solid rgba(255,255,255,.07);overflow:auto}
-.nmath-fn{display:flex;align-items:center;gap:10px;padding:0 12px;height:46px;margin-bottom:10px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
-.nmath-fn:focus-within{border-color:rgba(160,145,255,.6)}
-.nmath-fn i{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
-.nmath-fn span{color:var(--ntp-mu);font-size:14px;flex:none}
-.nmath-fn input{flex:1;border:0;outline:0;background:none;font-size:15px;height:100%}
-.nmath-fn.bad{border-color:rgba(244,63,94,.5)}
-.nmath-gerr{min-height:18px;margin:-2px 0 10px;color:#ff9fb0;font-size:12.5px}
-.nmath-ghelp{margin-top:14px;color:var(--ntp-mu);font-size:12.5px;line-height:1.6}
-.nmath-ghelp b{color:#d6dbee;font-weight:600}
-.nmath-gwrap{position:relative;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
+.nmath-g{display:grid;grid-template-columns:280px 1fr;gap:20px;height:min(640px,calc(100vh - 150px));min-height:380px}
+.nmath-gside{display:flex;flex-direction:column;gap:8px}
+.nmath-fn{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border:1px solid var(--ln2);border-radius:10px;background:var(--s1)}
+.nmath-fn:focus-within{border-color:var(--ac)}
+.nmath-fn.bad{border-color:rgba(239,68,68,.6)}
+.nmath-fn i{flex:none;width:10px;height:10px;border-radius:3px}
+.nmath-fn span{color:var(--dim);font-size:14px}
+.nmath-fn input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--tx);font:inherit;font-size:15px}
+.nmath-gerr{min-height:18px;color:#fca5a5;font-size:13px}
+.nmath-ghelp{margin-top:auto;color:var(--dim);font-size:13px;line-height:1.6}
+.nmath-gwrap{position:relative;overflow:hidden;border:1px solid var(--ln);border-radius:12px;background:#111215;touch-action:none;cursor:grab}
 .nmath-gwrap.drag{cursor:grabbing}
 .nmath-gwrap canvas{position:absolute;inset:0;width:100%;height:100%}
-.nmath-gread{position:absolute;left:14px;top:12px;padding:6px 10px;border-radius:10px;background:rgba(12,14,22,.8);border:1px solid rgba(255,255,255,.08);font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
+.nmath-gread{position:absolute;left:12px;top:12px;padding:5px 9px;border:1px solid var(--ln2);border-radius:7px;background:rgba(14,15,17,.92);font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
 .nmath-gread:empty{display:none}
-.nmath-gz{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px}
-.nmath-gz button{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(20,23,35,.9);border:1px solid rgba(255,255,255,.1);font-size:18px;color:#dfe3f3}
-.nmath-gz button:hover{background:rgba(40,44,62,.95)}
-@media (max-width:760px){
- .nmath{padding:0}
- .nmath-sheet{width:100%;height:100%;border-radius:0;border:0}
- .nmath-hd{flex-wrap:wrap;gap:10px;padding:12px 12px 10px 14px}
- .nmath-brand p{display:none}
- .nmath-tabs{order:3;flex-basis:100%}
- .nmath-tabs button{flex:1}
- .nmath-scroll{padding:16px 14px 24px}
- .nmath-ask{padding:6px 6px 6px 14px}
+.nmath-gz{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;border:1px solid var(--ln2);border-radius:9px;background:var(--s1);overflow:hidden}
+.nmath-gz button{width:36px;height:34px;font-size:17px;color:#d4d6db}
+.nmath-gz button+button{border-top:1px solid var(--ln2)!important}
+.nmath-gz button:hover{background:var(--s2)}
+.nmath-foot{padding:20px;border-top:1px solid var(--ln);color:var(--dim);font-size:13px;text-align:center}
+@media (max-width:700px){
+ .nmath-top{gap:18px;padding:0 16px}
+ .nmath-logo span{display:none}
+ .nmath-pane{padding:30px 16px 32px}
+ .nmath-hero h1{font-size:27px}
+ .nmath-hero p{font-size:15px;margin-bottom:22px}
+ .nmath-ask{height:54px;padding-left:14px}
  .nmath-ask input{font-size:16px}
  .nmath-go{padding:0 14px}
  .nmath-ans{font-size:25px}
- .nmath-g{grid-template-columns:1fr;grid-template-rows:auto 1fr}
- .nmath-gside{border-right:0;border-bottom:1px solid rgba(255,255,255,.07);padding:12px 14px 4px}
+ .nmath-card{padding:18px}
+ .nmath-ex{grid-template-columns:1fr}
+ .nmath-g{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:calc(100vh - 110px)}
  .nmath-ghelp{display:none}
- .nmath-fn{height:42px;margin-bottom:8px}
 }
-@media (prefers-reduced-motion:reduce){.nmath,.nmath-sheet,.nmath-card{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){.nmath *{animation:none!important;transition:none!important}}
 `;
 
 // How the typed problem is echoed back: x^2 -> x², * -> ×, - -> −
@@ -950,90 +954,81 @@ const store = {
 };
 
 /**
- * Builds the Nimbus Math window. Returns { el, open(tab, query), close(), isOpen() }.
- * opts.onClose(): called after the user closes it (Escape, the close button or the backdrop).
+ * Renders Nimbus Math into `host` (the whole page).
+ * opts.intercept(text): called before solving; return true if it handled the input itself.
+ * Returns { input, setTab(tab) }.
  */
-export function createNimbusMath(opts = {}) {
+export function mountNimbusMath(host, opts = {}) {
   if (!document.getElementById('nmath-css')) {
     const st = document.createElement('style'); st.id = 'nmath-css'; st.textContent = CSS; document.head.append(st);
   }
   let deg = store.get('deg', true);
   const el = document.createElement('div');
-  el.className = 'nmath'; el.hidden = true;
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'nmath-title');
-  el.innerHTML = `<div class="nmath-sheet">
-   <header class="nmath-hd">
-    <div class="nmath-brand">${ICON('nmathg-sheet')}<div><h2 id="nmath-title">Nimbus Math</h2><p>Your personal math helper.</p></div></div>
-    <div class="nmath-tabs" role="tablist"><button role="tab" data-tab="solve" aria-selected="true">Solve</button><button role="tab" data-tab="graph" aria-selected="false">Graph</button></div>
-    <button class="nmath-hbtn nmath-ang" title="Angle unit for sin, cos and tan when solving"></button>
-    <button class="nmath-hbtn nmath-x" title="Close (Esc)" aria-label="Close Nimbus Math"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  el.className = 'nmath';
+  el.innerHTML = `
+   <header class="nmath-top">
+    <a class="nmath-logo" href="/">${ICON}<span>Nimbus Math</span></a>
+    <nav class="nmath-tabs" role="tablist"><button role="tab" data-tab="solve" aria-selected="true">Solve</button><button role="tab" data-tab="graph" aria-selected="false">Graph</button></nav>
+    <button class="nmath-ang" title="Angle unit for sin, cos and tan when solving"></button>
    </header>
-   <section class="nmath-pane" data-pane="solve"><div class="nmath-scroll">
-    <form class="nmath-ask" autocomplete="off"><input class="nmath-in" type="text" inputmode="text" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Type a problem, like 2x + 5 = 17" aria-label="Math problem"><button class="nmath-go" type="submit">Solve</button></form>
+   <main class="nmath-pane" data-pane="solve">
+    <div class="nmath-hero"><h1>Your personal math helper.</h1><p>Type an equation, a calculation or a question. Nimbus Math works it out and shows every step.</p></div>
+    <form class="nmath-ask" autocomplete="off"><input class="nmath-in" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="Try 2x + 5 = 17" aria-label="Math problem"><button class="nmath-go" type="submit">Solve</button></form>
     <div class="nmath-keys">${KEYS.map(([l, v]) => `<button type="button" data-ins="${esc(v)}" aria-label="Insert ${esc(l)}">${esc(l)}</button>`).join('')}</div>
     <div class="nmath-out" aria-live="polite"></div>
     <div class="nmath-more"></div>
-   </div></section>
-   <section class="nmath-pane" data-pane="graph" hidden><div class="nmath-g">
+   </main>
+   <main class="nmath-pane" data-pane="graph" hidden><div class="nmath-g">
     <div class="nmath-gside">
-     ${COLORS.map((c, i) => `<label class="nmath-fn"><i style="color:${c};background:${c}"></i><span>y =</span><input data-fn="${i}" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Function ${i + 1}" placeholder="${['x^2 - 3', 'sin(x)', '2x + 1'][i]}"></label>`).join('')}
+     ${COLORS.map((c, i) => `<label class="nmath-fn"><i style="background:${c}"></i><span>y =</span><input data-fn="${i}" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Function ${i + 1}" placeholder="${['x^2 - 3', 'sin(x)', '2x + 1'][i]}"></label>`).join('')}
      <div class="nmath-gerr" aria-live="polite"></div>
-     <div class="nmath-ghelp"><b>Drag</b> to move, <b>scroll</b> or <b>pinch</b> to zoom. Hover the graph to read values. Graphs use radians for sin, cos and tan.</div>
+     <div class="nmath-ghelp">Drag to move, scroll or pinch to zoom, hover to read values. Graphs use radians for sin, cos and tan.</div>
     </div>
     <div class="nmath-gwrap"><canvas></canvas><div class="nmath-gread"></div>
      <div class="nmath-gz"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">${MINUS}</button><button type="button" data-z="reset" aria-label="Reset view" style="font-size:14px">⟲</button></div></div>
-   </div></section></div>`;
+   </div></main>
+   <footer class="nmath-foot">Nimbus Math runs in your browser. Problems you type stay on this device.</footer>`;
+  host.append(el);
 
   const q = s => el.querySelector(s);
   const input = q('.nmath-in'), out = q('.nmath-out'), more = q('.nmath-more');
-  let tab = 'solve', graph = null;
+  let graph = null;
 
-  /* --- header --- */
   const angBtn = q('.nmath-ang');
   const paintAng = () => { angBtn.textContent = deg ? 'DEG' : 'RAD'; angBtn.setAttribute('aria-label', `Angle unit: ${deg ? 'degrees' : 'radians'}. Switch`); };
   paintAng();
   angBtn.onclick = () => { deg = !deg; store.set('deg', deg); paintAng(); if (input.value.trim() && out.firstChild) run(input.value, false); };
-  q('.nmath-x').onclick = () => api.close(true);
-  el.addEventListener('pointerdown', e => { if (e.target === el) api.close(true); });
-  el.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.stopPropagation(); api.close(true); }
-    if (e.key === 'Tab') { // keep focus inside the dialog
-      const f = [...el.querySelectorAll('button,input')].filter(x => !x.closest('[hidden]') && x.offsetParent);
-      if (!f.length) return;
-      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
-      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
-    }
-  });
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
   function setTab(t) {
-    tab = t;
     el.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     el.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== t; });
     angBtn.style.visibility = t === 'graph' ? 'hidden' : '';
-    if (t === 'graph') { if (!graph) graph = makeGraph(); graph.resize(); setTimeout(() => q('[data-fn="0"]').focus({ preventScroll: true }), 30); }
-    else setTimeout(() => input.focus({ preventScroll: true }), 30);
+    if (t === 'graph') { if (!graph) graph = makeGraph(); graph.resize(); }
   }
 
-  /* --- solve --- */
   q('.nmath-keys').addEventListener('click', e => {
     const b = e.target.closest('[data-ins]'); if (!b) return;
     const v = b.dataset.ins, s = input.selectionStart ?? input.value.length, t = input.selectionEnd ?? s;
     input.value = input.value.slice(0, s) + v + input.value.slice(t);
     input.focus(); input.setSelectionRange(s + v.length, s + v.length);
   });
-  q('.nmath-ask').addEventListener('submit', e => { e.preventDefault(); run(input.value, true); });
+  q('.nmath-ask').addEventListener('submit', e => {
+    e.preventDefault();
+    if (opts.intercept && opts.intercept(input.value)) return;
+    run(input.value, true);
+  });
+  input.addEventListener('input', () => { if (out.querySelector('.nmath-err')) out.innerHTML = ''; });
   more.addEventListener('click', e => {
     const b = e.target.closest('[data-q]'); if (!b) return;
-    input.value = b.dataset.q; run(b.dataset.q, true); input.focus({ preventScroll: true });
-    q('.nmath-scroll').scrollTo({ top: 0, behavior: 'smooth' });
+    input.value = b.dataset.q; run(b.dataset.q, true);
+    q('.nmath-ask').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
   out.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
-    if (a === 'graph') { setTab('graph'); graph.set(0, b.dataset.src); }
+    if (a === 'graph') { setTab('graph'); graph.set(0, b.dataset.src); scrollTo({ top: 0 }); }
     else if (a === 'copy') {
-      const txt = b.dataset.copy;
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => {
+      (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.copy) : Promise.reject()).then(() => {
         b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy answer'; }, 1400);
       }).catch(() => { b.lastChild.textContent = 'Copy failed'; });
     } else if (a === 'zero') { input.value = b.dataset.src + ' = 0'; run(input.value, true); }
@@ -1041,12 +1036,12 @@ export function createNimbusMath(opts = {}) {
 
   function renderMore() {
     const hist = store.get('history', []);
-    more.innerHTML = (hist.length ? `<div class="nmath-sec">Recent</div><div class="nmath-recent">${hist.map(h => `<button class="nmath-chip" data-q="${esc(h)}">${esc(h)}</button>`).join('')}</div>` : '') +
-      `<div class="nmath-sec">Try an example</div><div class="nmath-ex">${EXAMPLES.map(([e, d]) => `<button data-q="${esc(e)}"><b>${esc(e.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b><small>${esc(d)}</small></button>`).join('')}</div>`;
+    more.innerHTML = (hist.length ? `<div class="nmath-sec"><span>Recent</span></div><div class="nmath-recent">${hist.map(h => `<button class="nmath-chip" data-q="${esc(h)}">${esc(pretty(h))}</button>`).join('')}</div>` : '') +
+      `<div class="nmath-sec"><span>Examples</span></div><div class="nmath-ex">${EXAMPLES.map(([x, d]) => `<button data-q="${esc(x)}"><b>${esc(pretty(x))}</b><small>${esc(d)}</small></button>`).join('')}</div>`;
   }
   function remember(s) {
     const h = store.get('history', []).filter(x => x !== s);
-    h.unshift(s); store.set('history', h.slice(0, 10)); renderMore();
+    h.unshift(s); store.set('history', h.slice(0, 8)); renderMore();
   }
   const ic = {
     copy: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 4.5V4a1.5 1.5 0 0 0-1.5-1.5h-7A1.5 1.5 0 0 0 3 4v7a1.5 1.5 0 0 0 1.5 1.5H5"/></svg>',
@@ -1055,17 +1050,16 @@ export function createNimbusMath(opts = {}) {
   };
   function run(src, save) {
     const s = String(src).trim();
-    if (!s) { out.innerHTML = ''; return; }
+    if (!s) { out.innerHTML = `<div class="nmath-err" role="alert">Type a problem first, like 2x + 5 = 17.</div>`; input.focus(); return; }
     let r;
     try { r = solve(s, deg); }
     catch (err) {
-      const msg = err instanceof MathError ? err.message : "Something went wrong working that out. Check the problem and try again.";
-      out.innerHTML = `<div class="nmath-err" role="alert"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" style="flex:none;margin-top:1px"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v5M10 14v.01" stroke-linecap="round"/></svg><div>${esc(msg)}</div></div>`;
+      const msg = err instanceof MathError ? err.message : 'Something went wrong working that out. Check the problem and try again.';
+      out.innerHTML = `<div class="nmath-err" role="alert"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v5M10 14v.01" stroke-linecap="round"/></svg><div>${esc(msg)}</div></div>`;
       return;
     }
     if (save) remember(s);
     const steps = (r.steps || []).filter(x => x.math || x.text);
-    const copy = r.answer + (r.alt && !/^Complex/.test(r.alt) ? '' : '');
     out.innerHTML = `<div class="nmath-card">
       <div class="nmath-k">${esc(r.title)}</div>
       <div class="nmath-q">${esc(pretty(s))}</div>
@@ -1074,21 +1068,19 @@ export function createNimbusMath(opts = {}) {
       ${r.note ? `<div class="nmath-note">${esc(r.note)}</div>` : ''}
       ${steps.length ? `<ol class="nmath-steps">${steps.map(st => `<li>${st.text ? `<div class="t">${esc(st.text)}</div>` : ''}${st.math ? `<div class="m">${esc(st.math)}</div>` : ''}</li>`).join('')}</ol>` : ''}
       <div class="nmath-acts">
-        <button class="nmath-chip" data-act="copy" data-copy="${esc(copy)}">${ic.copy}<span>Copy answer</span></button>
+        <button class="nmath-chip" data-act="copy" data-copy="${esc(r.answer)}">${ic.copy}<span>Copy answer</span></button>
         ${r.graph ? `<button class="nmath-chip" data-act="graph" data-src="${esc(r.graph)}">${ic.graph}<span>Graph it</span></button>` : ''}
         ${r.title === 'Expression in x' ? `<button class="nmath-chip" data-act="zero" data-src="${esc(s)}">${ic.zero}<span>Solve = 0</span></button>` : ''}
       </div></div>`;
   }
 
-  /* --- graph --- */
   function makeGraph() {
     const wrap = q('.nmath-gwrap'), cv = q('canvas'), ctx = cv.getContext('2d'), read = q('.nmath-gread'), gerr = q('.nmath-gerr');
     const inputs = [...el.querySelectorAll('[data-fn]')];
     const saved = store.get('graph', ['x^2 - 3', 'sin(x)', '']);
     inputs.forEach((inp, i) => { inp.value = saved[i] || ''; });
-    let fns = [], W = 0, H = 0, dpr = 1;
-    const view = { cx: 0, cy: 0, s: 40 }; // centre and pixels per unit
-    let hover = null;
+    let fns = [], W = 0, H = 0, dpr = 1, hover = null, raf = 0;
+    const view = { cx: 0, cy: 0, s: 40 };
     function compile() {
       const errs = [];
       fns = inputs.map((inp, i) => {
@@ -1102,64 +1094,50 @@ export function createNimbusMath(opts = {}) {
     }
     const X = px => view.cx + (px - W / 2) / view.s, Y = py => view.cy - (py - H / 2) / view.s;
     const PX = x => W / 2 + (x - view.cx) * view.s, PY = y => H / 2 - (y - view.cy) * view.s;
-    function niceStep(px) { const raw = px / view.s, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map(k => k * p).find(v => v >= raw); }
-    const lab = v => { const s = Math.abs(v) < 1e-10 ? '0' : fmt(+v.toPrecision(6)); return s; };
-    let raf = 0;
+    const niceStep = px => { const raw = px / view.s, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map(k => k * p).find(v => v >= raw); };
+    const lab = v => Math.abs(v) < 1e-10 ? '0' : fmt(+v.toPrecision(6));
     const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
-    function paint() {
-      if (!W || !H) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      const step = niceStep(80), minor = step / 5;
-      // minor grid
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(255,255,255,.035)';
-      ctx.beginPath();
-      for (let x = Math.ceil(X(0) / minor) * minor; x <= X(W); x += minor) { const p = Math.round(PX(x)) + .5; ctx.moveTo(p, 0); ctx.lineTo(p, H); }
-      for (let y = Math.ceil(Y(H) / minor) * minor; y <= Y(0); y += minor) { const p = Math.round(PY(y)) + .5; ctx.moveTo(0, p); ctx.lineTo(W, p); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.08)';
-      ctx.beginPath();
+    function grid(step, color) {
+      ctx.strokeStyle = color; ctx.beginPath();
       for (let x = Math.ceil(X(0) / step) * step; x <= X(W); x += step) { const p = Math.round(PX(x)) + .5; ctx.moveTo(p, 0); ctx.lineTo(p, H); }
       for (let y = Math.ceil(Y(H) / step) * step; y <= Y(0); y += step) { const p = Math.round(PY(y)) + .5; ctx.moveTo(0, p); ctx.lineTo(W, p); }
       ctx.stroke();
-      // axes
+    }
+    function paint() {
+      if (!W || !H) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      const step = niceStep(80);
+      ctx.lineWidth = 1; grid(step / 5, 'rgba(255,255,255,.03)'); grid(step, 'rgba(255,255,255,.075)');
       const ax = Math.min(Math.max(PY(0), 0), H), ay = Math.min(Math.max(PX(0), 0), W);
-      ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(0, Math.round(ax) + .5); ctx.lineTo(W, Math.round(ax) + .5); ctx.moveTo(Math.round(ay) + .5, 0); ctx.lineTo(Math.round(ay) + .5, H); ctx.stroke();
-      // labels
-      ctx.fillStyle = 'rgba(214,219,238,.6)'; ctx.font = '11.5px system-ui,sans-serif';
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath();
+      ctx.moveTo(0, Math.round(ax) + .5); ctx.lineTo(W, Math.round(ax) + .5); ctx.moveTo(Math.round(ay) + .5, 0); ctx.lineTo(Math.round(ay) + .5, H); ctx.stroke();
+      ctx.fillStyle = 'rgba(200,203,210,.55)'; ctx.font = '11.5px system-ui,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       const ly = ax > H - 20 ? H - 18 : ax + 5;
       for (let x = Math.ceil(X(0) / step) * step; x <= X(W); x += step) if (Math.abs(x) > step / 2) ctx.fillText(lab(x), PX(x), ly);
       ctx.textAlign = ay > W - 40 ? 'right' : 'left'; ctx.textBaseline = 'middle';
       const lx = ay > W - 40 ? W - 6 : ay + 6;
       for (let y = Math.ceil(Y(H) / step) * step; y <= Y(0); y += step) if (Math.abs(y) > step / 2) ctx.fillText(lab(y), lx, PY(y));
-      // curves
       fns.forEach((f, i) => {
         if (!f) return;
-        ctx.strokeStyle = COLORS[i]; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
-        ctx.shadowColor = COLORS[i]; ctx.shadowBlur = 8;
-        ctx.beginPath();
+        ctx.strokeStyle = COLORS[i]; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.beginPath();
         let pen = false, prev = null;
         for (let px = 0; px <= W; px += .5) {
           const y = f(X(px)), py = PY(y);
           if (!Number.isFinite(y) || Math.abs(py) > H * 50) { pen = false; prev = null; continue; }
-          if (pen && prev !== null && Math.abs(py - prev) > H * 1.5) pen = false; // asymptote
+          if (pen && prev !== null && Math.abs(py - prev) > H * 1.5) pen = false;
           pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
           pen = true; prev = py;
         }
-        ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.stroke();
       });
-      // hover readout
       read.textContent = '';
       if (hover) {
         let best = null;
         fns.forEach((f, i) => { if (!f) return; const x = X(hover.x), y = f(x); if (!Number.isFinite(y)) return; const d = Math.abs(PY(y) - hover.y); if (!best || d < best.d) best = { d, x, y, i }; });
         if (best && best.d < 60) {
-          const px = PX(best.x), py = PY(best.y);
-          ctx.fillStyle = COLORS[best.i]; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#0f121c'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = COLORS[best.i]; ctx.beginPath(); ctx.arc(PX(best.x), PY(best.y), 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#111215'; ctx.lineWidth = 2; ctx.stroke();
           read.textContent = `y${best.i + 1}:  x = ${lab(best.x)},  y = ${lab(best.y)}`;
         }
       }
@@ -1167,12 +1145,10 @@ export function createNimbusMath(opts = {}) {
     function resize() {
       const r = wrap.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height;
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      draw();
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); draw();
     }
     new ResizeObserver(resize).observe(wrap);
     inputs.forEach(inp => inp.addEventListener('input', () => { compile(); draw(); }));
-    // pan / zoom
     const pts = new Map(); let pinch = null;
     const zoomAt = (k, px, py) => { const x = X(px), y = Y(py); view.s = Math.min(Math.max(view.s * k, 1e-3), 1e6); view.cx = x - (px - W / 2) / view.s; view.cy = y + (py - H / 2) / view.s; draw(); };
     wrap.addEventListener('pointerdown', e => {
@@ -1202,38 +1178,15 @@ export function createNimbusMath(opts = {}) {
     });
     compile();
     return {
-      resize, recompile() { compile(); draw(); },
+      resize,
       set(i, src) {
-        const s = String(src).replace(/^\s*(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, '');
-        inputs[i].value = s;
-        // Show the result on its own: clear the starter examples (never anything the visitor typed).
+        inputs[i].value = String(src).replace(/^\s*(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, '');
         inputs.forEach((inp, j) => { if (j !== i && ['x^2 - 3', 'sin(x)'].includes(inp.value.trim())) inp.value = ''; });
         compile(); view.cx = 0; view.cy = 0; view.s = 40; draw();
       },
     };
   }
 
-  /* --- open / close --- */
-  let lastFocus = null, closeT = 0;
-  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const api = {
-    el,
-    isOpen: () => !el.hidden && el.classList.contains('in'),
-    open(t = 'solve', query = '') {
-      clearTimeout(closeT);
-      lastFocus = document.activeElement;
-      if (!more.firstChild) renderMore();
-      el.hidden = false; el.offsetWidth; el.classList.add('in');
-      setTab(t);
-      if (query) { input.value = query; run(query, true); }
-    },
-    close(byUser) {
-      if (el.hidden) return;
-      el.classList.remove('in');
-      closeT = setTimeout(() => { el.hidden = true; }, reduce() ? 0 : 230);
-      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
-      if (byUser && opts.onClose) opts.onClose();
-    },
-  };
-  return api;
+  renderMore();
+  return { input, setTab };
 }

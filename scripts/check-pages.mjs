@@ -30,12 +30,15 @@ ok(r.status === 200, `/ -> ${r.status}`);
 ok(/text\/html/.test(r.headers.get('content-type')), '/ content-type ' + r.headers.get('content-type'));
 ok(/max-age=300/.test(r.headers.get('cache-control') || ''), '/ cache-control ' + r.headers.get('cache-control'));
 const html = await r.text();
-ok(html.includes('Game Library'), '/ does not look like Nimbus OS');
-ok(/<title>New Tab<\/title>/.test(html) && html.includes('id="ntp"'), '/ is missing the New Tab page');
+ok(/<title>Nimbus Math<\/title>/.test(html) && html.includes('/ntp/math.js'), '/ is not the Nimbus Math page');
+r = await get('/desktop');
+ok(r.status === 200 && (/max-age=300/.test(r.headers.get('cache-control') || '') || r.headers.get('etag')), `/desktop -> ${r.status} ${r.headers.get('cache-control')}`);
+const desk = await r.text();
+ok(desk.includes('Game Library') && /<title>New Tab<\/title>/.test(desk), '/desktop does not look like the Nimbus OS desktop');
 
 // 1b. New Tab page files: Nimbus Math, icons, manifest (served from the CDN, not the worker)
 for (const [p, type] of [['/ntp/math.js', /javascript/], ['/favicon.ico', /image\/(x-icon|vnd\.microsoft\.icon)/], ['/favicon.svg', /image\/svg\+xml/],
-  ['/apple-touch-icon.png', /image\/png/], ['/icon-192.png', /image\/png/], ['/icon-512.png', /image\/png/], ['/site.webmanifest', /manifest\+json|application\/json/]]) {
+  ['/apple-touch-icon.png', /image\/png/], ['/math-icon.svg', /image\/svg\+xml/], ['/math-icon.ico', /image\/(x-icon|vnd\.microsoft\.icon)/], ['/math-icon-192.png', /image\/png/], ['/site.webmanifest', /manifest\+json|application\/json/]]) {
   const fr = await get(p);
   ok(fr.status === 200 && type.test(fr.headers.get('content-type') || ''), `${p} -> ${fr.status} ${fr.headers.get('content-type')}`);
   await fr.arrayBuffer().catch(() => {});
