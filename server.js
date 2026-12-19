@@ -479,7 +479,9 @@ function servePublic(req, res) {
     ['/arcade/truffled-covers/', path.join(__dirname, 'Nimbus-Truffled-Games', 'public', 'arcade', 'truffled-covers')],
     ['/arcade/ckv-covers/', path.join(__dirname, 'Nimbus-CKV-games', 'ckv-main', 'covers')],
     ['/arcade/ckv/', path.join(__dirname, 'Nimbus-CKV-games', 'ckv-main', 'ckv')],
-    ['/arcade/', path.join(PUBLIC_DIR, 'arcade')]
+    ['/arcade/', path.join(PUBLIC_DIR, 'arcade')],
+    // Ruffle (Flash emulator, npm @ruffle-rs/ruffle): Truffled's Flash games load it from this path.
+    ['/seraph/storage/ruffle/', path.join(__dirname, 'node_modules', '@ruffle-rs', 'ruffle')]
   ];
   // Older catalog aliases are retained for compatibility.
   if (pathname.startsWith('/truffled/')) pathname = '/arcade/truffled/' + pathname.slice('/truffled/'.length);

@@ -8,7 +8,8 @@
     "build:pages": "node scripts/build-pages.mjs",
     "rights:report": "node scripts/build-pages.mjs --report",
     "preview:pages": "npx --yes wrangler@4 pages dev dist --port 8788",
-    "deploy:pages": "npx --yes wrangler@4 pages deploy dist"
+    "deploy:pages": "npx --yes wrangler@4 pages deploy dist",
+    "audit:games": "node scripts/audit-games.mjs"
   },
   "engines": {
     "node": ">=18"
@@ -17,7 +18,11 @@
     "@mercuryworkshop/libcurl-transport": "2.0.6",
     "@mercuryworkshop/scramjet": "3.0.0-alpha.1",
     "@mercuryworkshop/scramjet-controller": "0.2.0-alpha.1",
-    "@mercuryworkshop/wisp-js": "0.5.4"
+    "@mercuryworkshop/wisp-js": "0.5.4",
+    "@ruffle-rs/ruffle": "0.8.0"
   },
-  "license": "AGPL-3.0-only"
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
 }

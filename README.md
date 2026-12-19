@@ -9,12 +9,15 @@ This build adds the Truffled and CKV browser-game collections to the Nimbus OS d
 - Open `http://localhost:8080`.
 
 ## Game Library
-Open the **Game Library** desktop icon or Start menu tile. It includes:
-- Search across both game collections.
-- Filter by Truffled or CKV.
-- Launch supported browser games in an embedded player.
-- Fullscreen mode.
-- Favorites (right-click a game card to toggle favorite).
+Open the **Game Library** from the dock, the desktop, the launcher (cloud button) or the search box. It includes:
+- A home page with a daily featured game, "Jump back in", favorites and daily picks, plus a "Jump back in" desktop widget.
+- Search across both game collections (press `/` in the library, or type in the dock's search box).
+- Filter by Truffled or CKV; sort the full list by name or shuffle.
+- Launch browser games in an embedded player with fullscreen, reload and open-in-new-tab.
+- Favorites (heart on a card, or right-click it) and recently played.
+- Flash games run through Ruffle, served from `/seraph/storage/ruffle/`.
+- Games whose files are missing from the repository are marked and kept out of the featured rows; see
+  [CLOUDFLARE_GAME_STATUS.md](CLOUDFLARE_GAME_STATUS.md) and `npm run audit:games`.
 - A Cloud Gaming tab with links/embedded attempts for Xbox Cloud Gaming, GeForce NOW, and Amazon Luna.
 
 The bundled browser games are served from `public/arcade`. Do not remove that folder when deploying.
