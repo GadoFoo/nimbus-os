@@ -53,5 +53,8 @@ The cloud tab does not host game streams. Actual PC/console streaming is supplie
 
 **Render only (unchanged):** deploy the complete project folder to a Node.js host such as Railway or Render. Use `npm install` as the build command and `npm start` as the start command. Make sure the host has enough disk space for the bundled game assets (approximately 436 MB before compression).
 
+## Accounts, reviews, chat and multiplayer
+Three desktop apps, **Nimbus Accounts**, **Nimbus Chat** and **Nimbus Multiplayer** (chess, Connect Four, Color Clash, blackjack), plus a ☆ Reviews panel in every window. They are optional and run on a separate Cloudflare Worker (`social/`: D1 + Durable Objects). Their code only downloads when someone opens one of them or is signed in. Setup, deployment and the security model: [SOCIAL.md](SOCIAL.md).
+
 ## Existing Nimbus features
 The original Nimbus desktop and proxy server are retained. `ACCESS_KEY` can still be set as an environment variable to protect proxy access.
