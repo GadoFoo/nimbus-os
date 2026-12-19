@@ -28,9 +28,11 @@ console.log('Checking ' + BASE);
 let r = await get('/');
 ok(r.status === 200, `/ -> ${r.status}`);
 ok(/text\/html/.test(r.headers.get('content-type')), '/ content-type ' + r.headers.get('content-type'));
-ok(/max-age=300/.test(r.headers.get('cache-control') || ''), '/ cache-control ' + r.headers.get('cache-control'));
+ok(/no-cache/.test(r.headers.get('cache-control') || ''), '/ cache-control ' + r.headers.get('cache-control'));
 const html = await r.text();
 ok(/<title>Nimbus Math<\/title>/.test(html) && html.includes('/ntp/math.js'), '/ is not the Nimbus Math page');
+{ const v = (html.match(/MATH_V = '([^']+)'/) || [])[1]; const mr = await get('/ntp/math.js?v=' + v); const src = await mr.text();
+  ok(v && mr.status === 200 && src.includes('export function mountNimbusMath'), '/ntp/math.js?v=' + v + ' -> ' + mr.status); }
 r = await get('/desktop');
 ok(r.status === 200 && (/max-age=300/.test(r.headers.get('cache-control') || '') || r.headers.get('etag')), `/desktop -> ${r.status} ${r.headers.get('cache-control')}`);
 const desk = await r.text();
