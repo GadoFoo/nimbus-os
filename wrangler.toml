@@ -17,9 +17,8 @@ BACKEND_URL = "https://nimbus-os-lwoz.onrender.com"
 
 # Nimbus accounts, reviews, chat and multiplayer: the separate "nimbus-social" Worker in social/
 # (D1 + Durable Objects). dist/_worker.js sends /api/social/* to it through this binding.
-# Cloudflare refuses to deploy the site while this binding points at a Worker that doesn't exist, so it
-# stays commented out until nimbus-social is deployed (SOCIAL.md, steps 1-4). Then remove the "# " from
-# the three lines below. Until then /api/social/* answers 503 and the rest of Nimbus OS works as before.
-# [[services]]
-# binding = "SOCIAL"
-# service = "nimbus-social"
+# The nimbus-social Worker must stay deployed: Cloudflare refuses to deploy the site while this binding
+# points at a Worker that doesn't exist.
+[[services]]
+binding = "SOCIAL"
+service = "nimbus-social"
