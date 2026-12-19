@@ -490,6 +490,8 @@ function servePublic(req, res) {
     // New Tab page: Nimbus Math (public/ntp/math.js).
     ['/ntp/', path.join(PUBLIC_DIR, 'ntp')],
     ['/social/', path.join(PUBLIC_DIR, 'social')],
+    ['/movies/', path.join(PUBLIC_DIR, 'movies')],
+    ['/movies-api/', path.join(PUBLIC_DIR, 'movies-api')],
     // Ruffle (Flash emulator, npm @ruffle-rs/ruffle): Truffled's Flash games load it from this path.
     ['/seraph/storage/ruffle/', path.join(__dirname, 'node_modules', '@ruffle-rs', 'ruffle')]
   ];
@@ -511,7 +513,7 @@ function servePublic(req, res) {
   const st = fs.statSync(file);
   const type = STATIC_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const headers = { 'content-type': type, 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
-    'cache-control': /\.(html?|json)$/i.test(file) || pathname.startsWith('/ntp/') || pathname.startsWith('/social/') ? 'no-cache'
+    'cache-control': /\.(html?|json)$/i.test(file) || pathname.startsWith('/ntp/') || pathname.startsWith('/social/') || pathname.startsWith('/movies') ? 'no-cache'
       : ROOT_FILES.has(pathname) ? 'public, max-age=86400' : 'public, max-age=604800, immutable' };
   const range = req.headers.range;
   if (range) {

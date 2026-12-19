@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nimbus Movies API status</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/movies-api/docs.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/movies-api/"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#b91c1c"/><rect x="10" y="17" width="28" height="20" rx="3" fill="#fff"/><path d="M10 17l26.5-6.2.9 4-26.6 6.2z" fill="#fecaca"/><path d="M16 15.6l3.4 3.2M23 14l3.4 3.2M30 12.3l3.4 3.2" stroke="#b91c1c" stroke-width="2.2"/><path d="M21.5 22.5v9l7.5-4.5z" fill="#b91c1c"/></svg><span>Nimbus Movies API</span></a>
+  <nav><a href="/movies-api/">Docs</a><a href="/movies-api/status" aria-current="page">Status</a><a href="/api/movies/health">JSON</a></nav>
+</header>
+<main class="status">
+  <div class="hero" id="hero" data-s="" aria-live="polite">
+    <span class="dot"></span>
+    <div><h1 id="h-title">Checking…</h1><p id="h-sub">Asking the API how it’s doing.</p></div>
+    <button class="btn ghost" id="refresh" type="button">Refresh</button>
+  </div>
+  <div class="checks" id="checks"></div>
+  <p class="meta"><span id="h-time"></span> · Refreshes every minute while this page is open.</p>
+</main>
+<script src="/movies-api/docs.js" defer></script>
+</body>
+</html>

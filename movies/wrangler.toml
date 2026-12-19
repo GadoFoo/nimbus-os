@@ -1,0 +1,50 @@
+# Nimbus Movies API: movie data for the Nimbus Movies desktop app.
+#
+# A Cloudflare Worker, separate from the Pages site. The site (cloudflare/_worker.js) forwards
+# /api/movies/* to it through the service binding MOVIES, so the browser only talks to the site's own
+# origin and no provider key ever reaches the browser.
+#
+#   D1 database  DB         normalized movie data with fetch times (refreshed on expiry, purged at 150 days)
+#   Cache API    (default)  per-data-centre edge cache in front of D1, different TTL per endpoint
+#   Rate limits  RL, RL_SEARCH   per visitor IP
+#
+# Setup and deployment: see MOVIES.md in the repository root.
+name = "nimbus-movies"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+keep_vars = true
+
+# Secrets (never in this file; set with `npx wrangler secret put <NAME>` from this folder):
+#   TMDB_TOKEN    TMDB "API Read Access Token" (preferred), or
+#   TMDB_API_KEY  TMDB v3 API key
+# Without either, data endpoints answer 503 provider_not_configured and /health says so.
+
+[vars]
+# Region used for content ratings and where-to-watch data when the visitor's country is unknown.
+DEFAULT_REGION = "US"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nimbus-movies"
+# Created with: npx wrangler d1 create nimbus-movies
+database_id = "e56f3a9f-23d0-4302-bf79-4745e858d2e9"
+migrations_dir = "migrations"
+
+# Workers Rate Limiting API: counters live in Cloudflare's edge, no database writes.
+[[ratelimits]]
+name = "RL"
+namespace_id = "41001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_SEARCH"
+namespace_id = "41002"
+simple = { limit = 30, period = 60 }
+
+# Purge cache rows older than 150 days (TMDB allows at most 6 months) and long-expired list pages.
+[triggers]
+crons = ["23 4 * * *"]
+
+[observability]
+enabled = true

@@ -1,0 +1,68 @@
+/* Nimbus Movies API: docs and status pages. Same palette and type as Nimbus Math. */
+:root{--bg:#0e0f11;--s1:#15161a;--s2:#1c1e22;--ln:#26282d;--ln2:#34373d;--tx:#ececec;--mu:#9a9ea8;--dim:#6b6f78;--ac:#3b82f6;--ok:#4ade80;--warn:#facc15;--bad:#f87171;
+ --mono:ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#8ab4f8;text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;height:56px;padding:0 24px;border-bottom:1px solid var(--ln);background:rgba(14,15,17,.92);backdrop-filter:blur(8px)}
+.top .brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--tx)}
+.top .brand svg{width:26px;height:26px}
+.top nav{margin-left:auto;display:flex;gap:4px}
+.top nav a{padding:6px 12px;border-radius:6px;color:var(--mu);font-size:14px}
+.top nav a:hover,.top nav a[aria-current]{background:var(--s2);color:var(--tx);text-decoration:none}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;max-width:1120px;margin:0 auto;padding:32px 24px 80px}
+.side{position:sticky;top:88px;align-self:start;font-size:14px}
+.side b{display:block;margin:18px 0 6px;color:var(--dim);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.side b:first-child{margin-top:0}
+.side a{display:block;padding:3px 0;color:var(--mu)}.side a:hover{color:var(--tx);text-decoration:none}
+main h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}
+main h2{margin:48px 0 12px;padding-top:8px;font-size:20px;letter-spacing:-.01em;scroll-margin-top:72px}
+main h3{margin:28px 0 8px;font-size:16px;scroll-margin-top:72px}
+.lead{margin:0 0 20px;color:var(--mu);font-size:16px}
+p,li{color:#d4d6db}
+code,pre,kbd{font-family:var(--mono);font-size:13px}
+:not(pre)>code{padding:1px 6px;border-radius:5px;background:var(--s2);border:1px solid var(--ln)}
+pre{margin:10px 0 16px;padding:14px 16px;border:1px solid var(--ln);border-radius:10px;background:var(--s1);overflow:auto;line-height:1.55;color:#d7dae0}
+pre .k{color:#8ab4f8}pre .s{color:#a5d6a7}pre .n{color:#fbbf77}pre .c{color:var(--dim)}
+table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+td code{white-space:nowrap}
+.ep{margin:22px 0 0;border:1px solid var(--ln);border-radius:12px;background:var(--s1);overflow:hidden;scroll-margin-top:72px}
+.ep>header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.ep>header code{border:0;background:none;padding:0;font-size:14px;color:var(--tx)}
+.ep>div{padding:4px 16px 8px}
+.ep p{margin:10px 0}
+.get{flex:none;padding:2px 8px;border-radius:5px;background:rgba(59,130,246,.15);color:#93c5fd;font:600 11px/1.6 var(--mono);letter-spacing:.04em}
+.ttl{margin-left:auto;color:var(--dim);font-size:12px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--ln2);border-radius:999px;font-size:13px;color:var(--mu)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.pill[data-s=operational] i,.st[data-s=ok] i{background:var(--ok)}
+.pill[data-s=degraded] i,.pill[data-s=not_configured] i,.st[data-s=not_configured] i,.st[data-s=unavailable] i{background:var(--warn)}
+.pill[data-s=down] i,.pill[data-s=error] i,.st[data-s=down] i{background:var(--bad)}
+.note{margin:14px 0;padding:12px 14px;border:1px solid var(--ln);border-left:3px solid var(--ac);border-radius:8px;background:var(--s1);font-size:14px}
+.note.warn{border-left-color:var(--warn)}
+.attr{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0;padding:14px 16px;border:1px solid var(--ln);border-radius:10px;background:var(--s1);font-size:14px}
+.attr img{height:14px;width:auto}
+.try{display:flex;gap:8px;margin:12px 0}
+.try input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--ln2);border-radius:8px;background:var(--s1);color:var(--tx);font:14px var(--mono)}
+.try button,.btn{height:40px;padding:0 16px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
+.btn.ghost{background:none;border:1px solid var(--ln2);color:var(--tx)}
+#out{min-height:80px;max-height:480px}
+.foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--ln);color:var(--dim);font-size:13px}
+/* status page */
+.status{max-width:760px;margin:0 auto;padding:40px 24px 80px}
+.hero{display:flex;align-items:center;gap:16px;padding:22px;border:1px solid var(--ln);border-radius:14px;background:var(--s1)}
+.hero .dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 6px rgba(255,255,255,.04)}
+.hero[data-s=operational] .dot{background:var(--ok)}.hero[data-s=degraded] .dot,.hero[data-s=not_configured] .dot{background:var(--warn)}.hero[data-s=down] .dot,.hero[data-s=error] .dot{background:var(--bad)}
+.hero h1{margin:0;font-size:22px}.hero p{margin:2px 0 0;color:var(--mu)}
+.hero .btn{margin-left:auto}
+.checks{margin:18px 0 0;border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.st{display:flex;align-items:center;gap:12px;padding:14px 18px;border-top:1px solid var(--ln);background:var(--s1)}
+.st:first-child{border-top:0}
+.st i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.st b{font-weight:500}.st span{margin-left:auto;color:var(--mu);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.meta{margin-top:14px;color:var(--dim);font-size:13px}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;gap:0;padding-top:20px}.side{display:none}.top{padding:0 16px}.top .brand span{display:none}main h1{font-size:25px}td code{white-space:normal}.ttl{display:none}}
+@media (max-width:520px){.hero{flex-wrap:wrap}.hero .btn{margin-left:0}.st{flex-wrap:wrap}.st span{margin-left:21px;text-align:left;flex-basis:100%}}

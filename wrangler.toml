@@ -22,3 +22,10 @@ BACKEND_URL = "https://nimbus-os-lwoz.onrender.com"
 [[services]]
 binding = "SOCIAL"
 service = "nimbus-social"
+
+# Nimbus Movies API: the separate "nimbus-movies" Worker in movies/ (D1 + edge cache, holds the TMDB key).
+# dist/_worker.js sends /api/movies/* to it through this binding. The nimbus-movies Worker must stay deployed:
+# Cloudflare refuses to deploy the site while this binding points at a Worker that doesn't exist.
+[[services]]
+binding = "MOVIES"
+service = "nimbus-movies"

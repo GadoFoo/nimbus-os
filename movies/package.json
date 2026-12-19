@@ -1,0 +1,14 @@
+{
+  "name": "nimbus-movies",
+  "private": true,
+  "type": "module",
+  "description": "Nimbus Movies API: a Cloudflare Worker (D1 + edge cache) that serves movie data to Nimbus OS.",
+  "scripts": {
+    "dev": "npx wrangler@4 dev --port 8790",
+    "deploy": "npx wrangler@4 deploy",
+    "migrate:local": "npx wrangler@4 d1 migrations apply nimbus-movies --local",
+    "migrate:remote": "npx wrangler@4 d1 migrations apply nimbus-movies --remote",
+    "mock": "node test/mock-providers.mjs",
+    "test": "node test/api.test.mjs"
+  }
+}
