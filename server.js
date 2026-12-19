@@ -25,14 +25,17 @@ const MAX_REWRITE = 15 * 1024 * 1024;
 
 /* ---------- static page (cached + pre-compressed) ---------- */
 const INDEX_FILE = path.join(__dirname, 'index.html');
-let page, pageGz, pageMtime = 0;
-function loadPage() {
-  const st = fs.statSync(INDEX_FILE);
-  if (st.mtimeMs !== pageMtime) {
-    page = fs.readFileSync(INDEX_FILE);
-    pageGz = zlib.gzipSync(page, { level: 9 });
-    pageMtime = st.mtimeMs;
+// The Nimbus OS desktop. Opened from Nimbus Math (index.html) by typing "redirect".
+const DESKTOP_FILE = path.join(__dirname, 'desktop.html');
+const pages = new Map(); // file -> { mtime, raw, gz, etag }
+function getPage(file) {
+  const st = fs.statSync(file); let p = pages.get(file);
+  if (!p || p.mtime !== st.mtimeMs) {
+    const raw = fs.readFileSync(file);
+    p = { mtime: st.mtimeMs, raw, gz: zlib.gzipSync(raw, { level: 9 }), etag: '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"' };
+    pages.set(file, p);
   }
+  return p;
 }
 
 /* ---------- safety: never proxy to private / local networks ---------- */
@@ -470,8 +473,8 @@ const STATIC_TYPES = {
   '.webmanifest':'application/manifest+json; charset=utf-8'
 };
 // Site icons and the web app manifest, served from public/ at the site root.
-const ROOT_FILES = new Set(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',
-  '/icon-maskable-512.png', '/site.webmanifest']);
+const ROOT_FILES = new Set(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/math-icon.ico', '/math-icon.svg', '/math-icon-180.png',
+  '/math-icon-192.png', '/math-icon-512.png', '/site.webmanifest']);
 function servePublic(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return false; }
@@ -563,11 +566,14 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
-    if (u === '/' || u === '/index.html' || u.startsWith('/?') || u.startsWith('/index.html?')) {
-      loadPage();
+    const pq = u.split('?')[0];
+    const pageFile = pq === '/' || pq === '/index.html' ? INDEX_FILE : pq === '/desktop' || pq === '/desktop.html' ? DESKTOP_FILE : null;
+    if (pageFile) {
+      const p = getPage(pageFile);
+      if (req.headers['if-none-match'] === p.etag) { res.writeHead(304, { etag: p.etag, 'cache-control': 'no-cache' }); return res.end(); }
       const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'Accept-Encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
-      return res.end(gz ? pageGz : page);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', etag: p.etag, vary: 'Accept-Encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
+      return res.end(gz ? p.gz : p.raw);
     }
     if (servePublic(req, res)) return;
     if (ADVANCED) {
