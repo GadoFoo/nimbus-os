@@ -1,0 +1,555 @@
+{
+ "about": "Files deployed games requested from their own folder and did not get (HTTP 404), seen by scripts/audit-games.mjs in Chrome. The build re-checks them; a game is only marked while a listed file is still absent.",
+ "checked": "2026-12-18",
+ "base": "https://nimbus-os.pages.dev",
+ "missing": {
+  "/arcade/truffled/3/": [
+   "/arcade/truffled/3/Build/minus3bog.loader.js"
+  ],
+  "/arcade/truffled/b/": [
+   "/arcade/truffled/b/Build/minusbog.json"
+  ],
+  "/arcade/truffled/1on1soccer/": [
+   "/arcade/truffled/1on1soccer/1on1soccer.swf"
+  ],
+  "/arcade/truffled/10minutestilldawn/": [
+   "/arcade/truffled/10minutestilldawn/Build/10MinutesTillDawnWebGL.json"
+  ],
+  "/arcade/truffled/20minutestilldawn/": [
+   "/arcade/truffled/20minutestilldawn/Build/20minutesbog.loader.js"
+  ],
+  "/arcade/truffled/30/": [
+   "/arcade/truffled/30/lib/jquery-ui.min.js",
+   "/arcade/truffled/30/lib/jquery.ui.touch-punch.min.js",
+   "/arcade/truffled/30/▶.js",
+   "/arcade/truffled/30/💾.js",
+   "/arcade/truffled/30/🗿.js"
+  ],
+  "/arcade/truffled/achievementunlocked/": [
+   "/arcade/truffled/achievementunlocked/achievementunlocked.swf"
+  ],
+  "/arcade/truffled/adofai/": [
+   "/arcade/truffled/adofai/Build/adofaiii4.json"
+  ],
+  "/arcade/truffled/adventurecapitalist/": [
+   "/arcade/truffled/adventurecapitalist/Release/UnityConfig.js",
+   "/arcade/truffled/adventurecapitalist/Release/fileloader.js",
+   "/arcade/truffled/adventurecapitalist/Release/webgl.js"
+  ],
+  "/arcade/truffled/badtimesimulator/": [
+   "/arcade/truffled/badtimesimulator/data.js",
+   "/arcade/truffled/badtimesimulator/offlineClient.js"
+  ],
+  "/arcade/truffled/baldisbasics/": [
+   "/arcade/truffled/baldisbasics/baldi.json"
+  ],
+  "/arcade/truffled/baldisfunnewschoolplusultimateedition/": [
+   "/arcade/truffled/baldisfunnewschoolplusultimateedition/Build/BFNSPUE Alpha 6 Part 2b WebGL.loader.js"
+  ],
+  "/arcade/truffled/baseballbros/": [
+   "/arcade/truffled/baseballbros/BaseballBros.js",
+   "/arcade/truffled/baseballbros/physics.js"
+  ],
+  "/arcade/truffled/basketrandom/": [
+   "/arcade/truffled/basketrandom/scripts/c3runtime.js",
+   "/arcade/truffled/basketrandom/scripts/dispatchworker.js",
+   "/arcade/truffled/basketrandom/scripts/jobworker.js"
+  ],
+  "/arcade/truffled/basketballstars/": [
+   "/arcade/truffled/basketballstars/assets/basketball_legends_2019.min.js",
+   "/arcade/truffled/basketballstars/assets/box2dweb/bluebird.min.js",
+   "/arcade/truffled/basketballstars/assets/box2dweb/easeljs-0.8.2.combined.js",
+   "/arcade/truffled/basketballstars/assets/box2dweb/jquery-3.1.1.min.js",
+   "/arcade/truffled/basketballstars/assets/box2dweb/nape-debug-draw.min.js",
+   "/arcade/truffled/basketballstars/assets/box2dweb/nape.min.js",
+   "/arcade/truffled/basketballstars/assets/main.min.js"
+  ],
+  "/arcade/truffled/bfdia5b/": [
+   "/arcade/truffled/bfdia5b/5b.js"
+  ],
+  "/arcade/truffled/bitlife/": [
+   "/arcade/truffled/bitlife/Build/BitLife.json"
+  ],
+  "/arcade/truffled/blockblast/": [
+   "/arcade/truffled/blockblast/GameAnalytics.js",
+   "/arcade/truffled/blockblast/dmloader.js"
+  ],
+  "/arcade/truffled/bloontd1/": [
+   "/arcade/truffled/bloontd1/199487888125ef0c9fe4.wasm"
+  ],
+  "/arcade/truffled/bloontd2/": [
+   "/arcade/truffled/bloontd2/199487888125ef0c9fe4.wasm"
+  ],
+  "/arcade/truffled/bloontd3/": [
+   "/arcade/truffled/bloontd3/bloonstd3.swf"
+  ],
+  "/arcade/truffled/bloxors/": [
+   "/arcade/truffled/bloxors/ruffle/199487888125ef0c9fe4.wasm"
+  ],
+  "/arcade/truffled/burritobison/": [
+   "/arcade/truffled/burritobison/UnityLoader.js",
+   "/arcade/truffled/burritobison/kongregate_api.js",
+   "/arcade/truffled/burritobison/unity-mod.js"
+  ],
+  "/arcade/truffled/clusterrush/": [
+   "/arcade/truffled/clusterrush/Build/cluster.loader.js"
+  ],
+  "/arcade/truffled/cookieclicker/": [
+   "/arcade/truffled/cookieclicker/cookieconsent.min.js",
+   "/arcade/truffled/cookieclicker/showads.js"
+  ],
+  "/arcade/truffled/crazyballs/balls": [
+   "/arcade/truffled/crazyballs/StreamingAssets/aa/settings.json"
+  ],
+  "/arcade/truffled/deadtapes/": [
+   "/arcade/truffled/deadtapes/TimelessRewind.js"
+  ],
+  "/arcade/truffled/deathrun3d/": [
+   "/arcade/truffled/deathrun3d/Build/death_run_wasm_v1.json"
+  ],
+  "/arcade/truffled/drivemad/": [
+   "/arcade/truffled/drivemad/Jump_Gamemonetize.js",
+   "/arcade/truffled/drivemad/webapp/index.js",
+   "/arcade/truffled/drivemad/webapp/source_min.js"
+  ],
+  "/arcade/truffled/ducklife2/": [
+   "/arcade/truffled/ducklife2/ruffle.js"
+  ],
+  "/arcade/truffled/ducklife3/": [
+   "/arcade/truffled/ducklife3/ruffle/ruffle.js"
+  ],
+  "/arcade/truffled/ducklife4/": [
+   "/arcade/truffled/ducklife4/unity.js"
+  ],
+  "/arcade/truffled/ducklife5/": [
+   "/arcade/truffled/ducklife5/rocket-loader.min.js"
+  ],
+  "/arcade/truffled/ducklife6/": [
+   "/arcade/truffled/ducklife6/Build/WebGL5MP.json"
+  ],
+  "/arcade/truffled/ducklife7/": [
+   "/arcade/truffled/ducklife7/Build/WebGL.json"
+  ],
+  "/arcade/truffled/fallingfred/": [
+   "/arcade/truffled/fallingfred/patch/js/poki-sdk.js"
+  ],
+  "/arcade/truffled/fancypantsadventures/": [
+   "/arcade/truffled/fancypantsadventures/fpa.swf"
+  ],
+  "/arcade/truffled/fancypantsadventures2/": [
+   "/arcade/truffled/fancypantsadventures2/fpa2.swf"
+  ],
+  "/arcade/truffled/fireboyandwatergirl/": [
+   "/arcade/truffled/fireboyandwatergirl/version.js"
+  ],
+  "/arcade/truffled/fireboyandwatergirl2/": [
+   "/arcade/truffled/fireboyandwatergirl2/bower_components/requirejs/require.js"
+  ],
+  "/arcade/truffled/fireboyandwatergirl4/": [
+   "/arcade/truffled/fireboyandwatergirl4/version.js"
+  ],
+  "/arcade/truffled/flappybird/": [
+   "/arcade/truffled/flappybird/__loading__.js",
+   "/arcade/truffled/flappybird/__start__.js"
+  ],
+  "/arcade/truffled/fnafworldrefreshed/": [
+   "/arcade/truffled/fnafworldrefreshed/resources/fnaf-world-refreshed.cch"
+  ],
+  "/arcade/truffled/footballbros/": [
+   "/arcade/truffled/footballbros/FootballBros.js"
+  ],
+  "/arcade/truffled/fused240/": [
+   "/arcade/truffled/fused240/Fused 240.js"
+  ],
+  "/arcade/truffled/getawayshootout/": [
+   "/arcade/truffled/getawayshootout/GetawayShootout.json"
+  ],
+  "/arcade/truffled/gravityrun/": [
+   "/arcade/truffled/gravityrun/html5contents/Gravity RunABC.js"
+  ],
+  "/arcade/truffled/greybox/": [
+   "/arcade/truffled/greybox/Build/v0_1_5.json"
+  ],
+  "/arcade/truffled/gunmayhem/": [
+   "/arcade/truffled/gunmayhem/gunmayhem.swf"
+  ],
+  "/arcade/truffled/gunmayhem2/": [
+   "/arcade/truffled/gunmayhem2/gunmayhem2.swf"
+  ],
+  "/arcade/truffled/gunmayhemredux/": [
+   "/arcade/truffled/gunmayhemredux/gunmayhemredux.swf"
+  ],
+  "/arcade/truffled/gunspin/": [
+   "/arcade/truffled/gunspin/Build/GunSpin WebGL FinalVersion.json"
+  ],
+  "/arcade/truffled/happywheels/": [
+   "/arcade/truffled/happywheels/main.js"
+  ],
+  "/arcade/truffled/houseofhazards/": [
+   "/arcade/truffled/houseofhazards/patch/js/poki-sdk.js"
+  ],
+  "/arcade/truffled/icebabyquest2/": [
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part1",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part2",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part3",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part4",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part5",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part6",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.data.unityweb.part7",
+   "/arcade/truffled/icebabyquest2/Build/webbuild2.json"
+  ],
+  "/arcade/truffled/idlebreakout/": [
+   "/arcade/truffled/idlebreakout/html5game/Coding_BreakOut1.js"
+  ],
+  "/arcade/truffled/klifur/": [
+   "/arcade/truffled/klifur/Build/Web.data.gz",
+   "/arcade/truffled/klifur/Build/Web.framework.js.gz",
+   "/arcade/truffled/klifur/Build/Web.wasm.gz"
+  ],
+  "/arcade/truffled/learntofly/": [
+   "/arcade/truffled/learntofly/ruffle.js"
+  ],
+  "/arcade/truffled/learntofly2/": [
+   "/arcade/truffled/learntofly2/ruffle.js"
+  ],
+  "/arcade/truffled/learntofly3/": [
+   "/arcade/truffled/learntofly3/ltf3.swf"
+  ],
+  "/arcade/truffled/learntoflyidle/": [
+   "/arcade/truffled/learntoflyidle/ltf-idle.swf"
+  ],
+  "/arcade/truffled/leveldevil/": [
+   "/arcade/truffled/leveldevil/Level Devil.js",
+   "/arcade/truffled/leveldevil/patch/poki-sdk.js"
+  ],
+  "/arcade/truffled/linerider/": [
+   "/arcade/truffled/linerider/ruffle.js"
+  ],
+  "/arcade/truffled/littlealchemy/": [
+   "/arcade/truffled/littlealchemy/js/OgRTanTSyNlCptY7QtgVJL4dWJA.js",
+   "/arcade/truffled/littlealchemy/js/alchemy.580.js",
+   "/arcade/truffled/littlealchemy/js/alchemy.firstLoad.580.js",
+   "/arcade/truffled/littlealchemy/js/alchemy.secondLoad.580.js",
+   "/arcade/truffled/littlealchemy/js/dragNdrop.580.js",
+   "/arcade/truffled/littlealchemy/js/html2canvas-0.4.1.min.js",
+   "/arcade/truffled/littlealchemy/js/iscroll-lite-5.0.6.1.js",
+   "/arcade/truffled/littlealchemy/js/jquery-2.1.0.min.js",
+   "/arcade/truffled/littlealchemy/js/jquery.min.js",
+   "/arcade/truffled/littlealchemy/js/vendor/jquery-2.1.0.min.js"
+  ],
+  "/arcade/truffled/littlebigplanet/": [
+   "/arcade/truffled/littlebigplanet/game.zip.part1",
+   "/arcade/truffled/littlebigplanet/game.zip.part10",
+   "/arcade/truffled/littlebigplanet/game.zip.part11",
+   "/arcade/truffled/littlebigplanet/game.zip.part12",
+   "/arcade/truffled/littlebigplanet/game.zip.part13",
+   "/arcade/truffled/littlebigplanet/game.zip.part2",
+   "/arcade/truffled/littlebigplanet/game.zip.part3",
+   "/arcade/truffled/littlebigplanet/game.zip.part4",
+   "/arcade/truffled/littlebigplanet/game.zip.part5",
+   "/arcade/truffled/littlebigplanet/game.zip.part6",
+   "/arcade/truffled/littlebigplanet/game.zip.part7",
+   "/arcade/truffled/littlebigplanet/game.zip.part8",
+   "/arcade/truffled/littlebigplanet/game.zip.part9"
+  ],
+  "/arcade/truffled/madnessmelee/": [
+   "/arcade/truffled/madnessmelee/Build/bogtruffled.loader.js"
+  ],
+  "/arcade/truffled/melonplayground/": [
+   "/arcade/truffled/melonplayground/main/Builds.loader.js"
+  ],
+  "/arcade/truffled/mergerot/": [
+   "/arcade/truffled/mergerot/unity-2020.js"
+  ],
+  "/arcade/truffled/motox3m/": [
+   "/arcade/truffled/motox3m/assets/lib/bluebird.min.js",
+   "/arcade/truffled/motox3m/assets/lib/dragonBones.min.js",
+   "/arcade/truffled/motox3m/assets/lib/easeljs-0.8.2.combined.js",
+   "/arcade/truffled/motox3m/assets/lib/jquery-3.1.1.min.js",
+   "/arcade/truffled/motox3m/assets/lib/nape.min.js",
+   "/arcade/truffled/motox3m/assets/lib/phaser-cachebuster.min.js",
+   "/arcade/truffled/motox3m/assets/lib/phaser-super-storage.min.js",
+   "/arcade/truffled/motox3m/assets/lib/phaser.min.js",
+   "/arcade/truffled/motox3m/gamebridge.js",
+   "/arcade/truffled/motox3m/pk-sdk.js"
+  ],
+  "/arcade/truffled/ngon/": [
+   "/arcade/truffled/ngon/lib/decomp.min.js",
+   "/arcade/truffled/ngon/lib/randomColor.min.js"
+  ],
+  "/arcade/truffled/osu/": [
+   "/arcade/truffled/osu/scripts/addbeatmaplist.js",
+   "/arcade/truffled/osu/scripts/downloader.js",
+   "/arcade/truffled/osu/scripts/jsloader.js",
+   "/arcade/truffled/osu/scripts/launchgame.js",
+   "/arcade/truffled/osu/scripts/lib/localforage.min.js",
+   "/arcade/truffled/osu/scripts/settings.js"
+  ],
+  "/arcade/truffled/ovo/": [
+   "/arcade/truffled/ovo/data.js",
+   "/arcade/truffled/ovo/offlineClient.js"
+  ],
+  "/arcade/truffled/ovo2/": [
+   "/arcade/truffled/ovo2/scripts/c3runtime.js",
+   "/arcade/truffled/ovo2/scripts/dispatchworker.js",
+   "/arcade/truffled/ovo2/scripts/jobworker.js"
+  ],
+  "/arcade/truffled/ovodimensions/": [
+   "/arcade/truffled/ovodimensions/c2runtime.js"
+  ],
+  "/arcade/truffled/pacman/": [
+   "/arcade/truffled/pacman/bundle.js"
+  ],
+  "/arcade/truffled/paintgaladventures/Paint Gal Adventures": [
+   "/arcade/truffled/paintgaladventures/Paint Gal Adventures.js"
+  ],
+  "/arcade/truffled/papasbakeria/": [
+   "/arcade/truffled/papasbakeria/papasbakeria.swf"
+  ],
+  "/arcade/truffled/papasburgeria/": [
+   "/arcade/truffled/papasburgeria/papasburgeria.swf"
+  ],
+  "/arcade/truffled/papascheeseria/": [
+   "/arcade/truffled/papascheeseria/papascheeseria.swf"
+  ],
+  "/arcade/truffled/papasdonuteria/": [
+   "/arcade/truffled/papasdonuteria/papasdonuteria.swf"
+  ],
+  "/arcade/truffled/papasfreezeria/": [
+   "/arcade/truffled/papasfreezeria/papasfreezeria.swf"
+  ],
+  "/arcade/truffled/papaspizzaeria/": [
+   "/arcade/truffled/papaspizzaeria/papaspizzeria.swf"
+  ],
+  "/arcade/truffled/pixelgun3d/": [
+   "/arcade/truffled/pixelgun3d/Build/build.json"
+  ],
+  "/arcade/truffled/polytrack/": [
+   "/arcade/truffled/polytrack/main.bundle.js"
+  ],
+  "/arcade/truffled/raftwars/": [
+   "/arcade/truffled/raftwars/js/BitmapText.js",
+   "/arcade/truffled/raftwars/js/box2d-plugin-full.min.js",
+   "/arcade/truffled/raftwars/js/m.js",
+   "/arcade/truffled/raftwars/js/phaser-spine.min.js",
+   "/arcade/truffled/raftwars/js/phaser.min.js",
+   "/arcade/truffled/raftwars/js/plugin-api-poki.js",
+   "/arcade/truffled/raftwars/patch/poki-sdk.js"
+  ],
+  "/arcade/truffled/raftwars2/": [
+   "/arcade/truffled/raftwars2/js/BitmapText.js",
+   "/arcade/truffled/raftwars2/js/box2d-plugin-full.min.js",
+   "/arcade/truffled/raftwars2/js/m.js",
+   "/arcade/truffled/raftwars2/js/phaser-spine.min.js",
+   "/arcade/truffled/raftwars2/js/phaser.min.js",
+   "/arcade/truffled/raftwars2/js/plugin-api-poki.js",
+   "/arcade/truffled/raftwars2/patch/poki-sdk.js"
+  ],
+  "/arcade/truffled/ragdollarchers/": [
+   "/arcade/truffled/ragdollarchers/Build/v111.loader.js"
+  ],
+  "/arcade/truffled/ragdollhit/": [
+   "/arcade/truffled/ragdollhit/Build/d9d605cb1c18b4ed9fb179406f02ceab.loader.js"
+  ],
+  "/arcade/truffled/raldiscrackhouse/": [
+   "/arcade/truffled/raldiscrackhouse/TemplateData/BALDI.loader.js"
+  ],
+  "/arcade/truffled/retrobowl/": [
+   "/arcade/truffled/retrobowl/html5game/uph_poki.js"
+  ],
+  "/arcade/truffled/retrobowlcollege/": [
+   "/arcade/truffled/retrobowlcollege/html5game/RetroBowl.js",
+   "/arcade/truffled/retrobowlcollege/poki-sdk.js"
+  ],
+  "/arcade/truffled/riddleschool/": [
+   "/arcade/truffled/riddleschool/ruffle.js"
+  ],
+  "/arcade/truffled/riddleschool2/": [
+   "/arcade/truffled/riddleschool2/riddleschool2.swf"
+  ],
+  "/arcade/truffled/riddleschool3/": [
+   "/arcade/truffled/riddleschool3/riddleschool3.swf"
+  ],
+  "/arcade/truffled/riddleschool4/": [
+   "/arcade/truffled/riddleschool4/riddleschool4.swf"
+  ],
+  "/arcade/truffled/riddleschool5/": [
+   "/arcade/truffled/riddleschool5/riddleschool5.swf"
+  ],
+  "/arcade/truffled/riddleschooltransfer/": [
+   "/arcade/truffled/riddleschooltransfer/riddleschoolt.swf"
+  ],
+  "/arcade/truffled/riddleschooltransfer2/": [
+   "/arcade/truffled/riddleschooltransfer2/riddleschoolt2.swf"
+  ],
+  "/arcade/truffled/rooftopsnipers/": [
+   "/arcade/truffled/rooftopsnipers/Build/rooftop-snipers.json"
+  ],
+  "/arcade/truffled/rooftopsnipers2/": [
+   "/arcade/truffled/rooftopsnipers2/poki-sdk.js"
+  ],
+  "/arcade/truffled/scarypath/": [
+   "/arcade/truffled/scarypath/game.js"
+  ],
+  "/arcade/truffled/skibidishooter/": [
+   "/arcade/truffled/skibidishooter/gl-matrix.js",
+   "/arcade/truffled/skibidishooter/gltfData.js",
+   "/arcade/truffled/skibidishooter/gltfModel.js",
+   "/arcade/truffled/skibidishooter/gltfModelW.js",
+   "/arcade/truffled/skibidishooter/scripts/main.js"
+  ],
+  "/arcade/truffled/skiingfred/": [
+   "/arcade/truffled/skiingfred/poki-sdk.js"
+  ],
+  "/arcade/truffled/slope/": [
+   "/arcade/truffled/slope/Build/slope_27Sept.json"
+  ],
+  "/arcade/truffled/slowroads/": [
+   "/arcade/truffled/slowroads/alea.min.js",
+   "/arcade/truffled/slowroads/static/js/2.feea8a5f.chunk.js",
+   "/arcade/truffled/slowroads/static/js/main.ca6b3355.chunk.js"
+  ],
+  "/arcade/truffled/smashkarts/": [
+   "/arcade/truffled/smashkarts/scripts/ads-common-logic.js",
+   "/arcade/truffled/smashkarts/scripts/ads-init.js",
+   "/arcade/truffled/smashkarts/scripts/ads-injector.js",
+   "/arcade/truffled/smashkarts/scripts/ads-offcanvas-logic.js",
+   "/arcade/truffled/smashkarts/scripts/ads-positioning-logic.js",
+   "/arcade/truffled/smashkarts/scripts/auth.js",
+   "/arcade/truffled/smashkarts/scripts/cc.js",
+   "/arcade/truffled/smashkarts/scripts/constants.js",
+   "/arcade/truffled/smashkarts/scripts/shop.js"
+  ],
+  "/arcade/truffled/snowrider3d/": [
+   "/arcade/truffled/snowrider3d/Build/SnowRider3D-gd-1.json"
+  ],
+  "/arcade/truffled/soccerrandom/": [
+   "/arcade/truffled/soccerrandom/scripts/c3runtime.js",
+   "/arcade/truffled/soccerrandom/scripts/dispatchworker.js",
+   "/arcade/truffled/soccerrandom/scripts/jobworker.js"
+  ],
+  "/arcade/truffled/sonicroboblast2kart/": [
+   "/arcade/truffled/sonicroboblast2kart/index.js",
+   "/arcade/truffled/sonicroboblast2kart/srb2kart.js",
+   "/arcade/truffled/sonicroboblast2kart/srb2kart.wasm"
+  ],
+  "/arcade/truffled/sonicworldnext/": [
+   "/arcade/truffled/sonicworldnext/Sonic Worlds Next.js"
+  ],
+  "/arcade/truffled/stickwarlegacy/stickwar": [
+   "/arcade/truffled/stickwarlegacy/StreamingAssets/UnityServicesProjectConfiguration.json",
+   "/arcade/truffled/stickwarlegacy/StreamingAssets/aa/settings.json"
+  ],
+  "/arcade/truffled/stickmanhook/": [
+   "/arcade/truffled/stickmanhook/poki2.js"
+  ],
+  "/arcade/truffled/subwaysurfers/": [
+   "/arcade/truffled/subwaysurfers/poki-sdk.js"
+  ],
+  "/arcade/truffled/tanukisunset/": [
+   "/arcade/truffled/tanukisunset/Build/WebGL.json"
+  ],
+  "/arcade/truffled/tetrisweeper/": [
+   "/arcade/truffled/tetrisweeper/Build/Tetrisweeper 1.8.8 HTML Brotli.loader.js"
+  ],
+  "/arcade/truffled/thebindingofissac/": [
+   "/arcade/truffled/thebindingofissac/199487888125ef0c9fe4.wasm"
+  ],
+  "/arcade/truffled/theimpossiblequiz/": [
+   "/arcade/truffled/theimpossiblequiz/The Impossible Quiz.swf"
+  ],
+  "/arcade/truffled/thereisnogame/": [
+   "/arcade/truffled/thereisnogame/c2runtime.js"
+  ],
+  "/arcade/truffled/timeshooter2/": [
+   "/arcade/truffled/timeshooter2/TimeShooter2.loader.js",
+   "/arcade/truffled/timeshooter2/v.js"
+  ],
+  "/arcade/truffled/timeshooter3/": [
+   "/arcade/truffled/timeshooter3/Build/UnityLoader.js"
+  ],
+  "/arcade/truffled/tinyfishing/": [
+   "/arcade/truffled/tinyfishing/html5game/aqh_GameAnalytics.js",
+   "/arcade/truffled/tinyfishing/html5game/bqh_GameAnalyticsExt.js",
+   "/arcade/truffled/tinyfishing/html5game/cqh_djs.js",
+   "/arcade/truffled/tinyfishing/html5game/eqh_gamesnacks.js",
+   "/arcade/truffled/tinyfishing/html5game/tph_PokiExt.js",
+   "/arcade/truffled/tinyfishing/html5game/uph_cookieManager.js",
+   "/arcade/truffled/tinyfishing/html5game/vph_HTML5Func.js",
+   "/arcade/truffled/tinyfishing/html5game/wph_API_Fullscreen.js",
+   "/arcade/truffled/tinyfishing/html5game/xph_external.js",
+   "/arcade/truffled/tinyfishing/html5game/zph_djl.js"
+  ],
+  "/arcade/truffled/vex/": [
+   "/arcade/truffled/vex/vex.swf"
+  ],
+  "/arcade/truffled/vex3/": [
+   "/arcade/truffled/vex3/version.js"
+  ],
+  "/arcade/truffled/vex4/": [
+   "/arcade/truffled/vex4/version.js"
+  ],
+  "/arcade/truffled/vex5/": [
+   "/arcade/truffled/vex5/version.js"
+  ],
+  "/arcade/truffled/volleyrandom/": [
+   "/arcade/truffled/volleyrandom/scripts/c3runtime.js",
+   "/arcade/truffled/volleyrandom/scripts/dispatchworker.js",
+   "/arcade/truffled/volleyrandom/scripts/jobworker.js"
+  ],
+  "/arcade/truffled/woodysincrediblejourneytotheescapefrometernalterror/": [
+   "/arcade/truffled/woodysincrediblejourneytotheescapefrometernalterror/script.js"
+  ],
+  "/arcade/truffled/worldshardestgame2/": [
+   "/arcade/truffled/worldshardestgame2/js/bars.js",
+   "/arcade/truffled/worldshardestgame2/js/border.js",
+   "/arcade/truffled/worldshardestgame2/js/canvas.js",
+   "/arcade/truffled/worldshardestgame2/js/checkpoint.js",
+   "/arcade/truffled/worldshardestgame2/js/coins.js",
+   "/arcade/truffled/worldshardestgame2/js/colors.js",
+   "/arcade/truffled/worldshardestgame2/js/doors.js",
+   "/arcade/truffled/worldshardestgame2/js/enemy.js",
+   "/arcade/truffled/worldshardestgame2/js/finish.js",
+   "/arcade/truffled/worldshardestgame2/js/hotkeys.js",
+   "/arcade/truffled/worldshardestgame2/js/ingame_menu.js",
+   "/arcade/truffled/worldshardestgame2/js/instructions.js",
+   "/arcade/truffled/worldshardestgame2/js/intermission.js",
+   "/arcade/truffled/worldshardestgame2/js/jquery.hotkeys.js",
+   "/arcade/truffled/worldshardestgame2/js/key_status.js",
+   "/arcade/truffled/worldshardestgame2/js/keys.js",
+   "/arcade/truffled/worldshardestgame2/js/level_select.js",
+   "/arcade/truffled/worldshardestgame2/js/main.js",
+   "/arcade/truffled/worldshardestgame2/js/main_menu.js",
+   "/arcade/truffled/worldshardestgame2/js/mobile_controls.js",
+   "/arcade/truffled/worldshardestgame2/js/mouse.js",
+   "/arcade/truffled/worldshardestgame2/js/timer.js",
+   "/arcade/truffled/worldshardestgame2/js/walls.js"
+  ],
+  "/arcade/truffled/worldshardestgame3/": [
+   "/arcade/truffled/worldshardestgame3/bars.js",
+   "/arcade/truffled/worldshardestgame3/border.js",
+   "/arcade/truffled/worldshardestgame3/canvas.js",
+   "/arcade/truffled/worldshardestgame3/checkpoint.js",
+   "/arcade/truffled/worldshardestgame3/coins.js",
+   "/arcade/truffled/worldshardestgame3/colors.js",
+   "/arcade/truffled/worldshardestgame3/colorsKey.js",
+   "/arcade/truffled/worldshardestgame3/doors.js",
+   "/arcade/truffled/worldshardestgame3/enemy.js",
+   "/arcade/truffled/worldshardestgame3/finish.js",
+   "/arcade/truffled/worldshardestgame3/hotkeys.js",
+   "/arcade/truffled/worldshardestgame3/ingame_menu.js",
+   "/arcade/truffled/worldshardestgame3/instructions.js",
+   "/arcade/truffled/worldshardestgame3/intermission.js",
+   "/arcade/truffled/worldshardestgame3/jquery.hotkeys.js",
+   "/arcade/truffled/worldshardestgame3/key_status.js",
+   "/arcade/truffled/worldshardestgame3/keys.js",
+   "/arcade/truffled/worldshardestgame3/level_select.js",
+   "/arcade/truffled/worldshardestgame3/main_menu.js",
+   "/arcade/truffled/worldshardestgame3/mobile_controls.js",
+   "/arcade/truffled/worldshardestgame3/mouse.js",
+   "/arcade/truffled/worldshardestgame3/patch/cloak.js",
+   "/arcade/truffled/worldshardestgame3/timer.js",
+   "/arcade/truffled/worldshardestgame3/walls.js"
+  ]
+ }
+}

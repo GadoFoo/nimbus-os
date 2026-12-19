@@ -42,3 +42,8 @@
   Cache-Control: no-cache
 /libcurl/*
   Cache-Control: no-cache
+
+# Ruffle (Flash emulator). Its WebAssembly files have content hashes in their names; ruffle.js does not,
+# so it is revalidated daily like the games that use it.
+/seraph/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

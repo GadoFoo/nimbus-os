@@ -13,8 +13,10 @@ access-key cookie all stay on one origin. No CORS setup is needed and nothing in
 Static files never reach the worker or Render: `dist/_routes.json` sends them straight to the CDN.
 
 ```
-browser ──► Cloudflare Pages ──┬─ /, /arcade/*, /scramjet/*, /controller/*, /libcurl/*, /sw.js ─► CDN (static)
-                               └─ everything else (/p/*, /nimbus-proxy/*, /wisp/) ─► _worker.js ─► Render (server.js)
+browser ──► Cloudflare Pages ──┬─ /, /arcade/*, /seraph/*, /scramjet/*, /controller/*, /libcurl/*, /sw.js ─► CDN (static)
+                               └─ everything else ─► _worker.js ─┬─ /p/*, /nimbus-proxy/*, /wisp/ ─► Render (server.js)
+                                                                 ├─ any path requested by a proxied page (Referer under /p/) ─► Render
+                                                                 └─ anything else ─► static 404 (no Render wake-up)
 ```
 
 ## Settings for the Cloudflare Pages project
@@ -107,6 +109,7 @@ Then open http://127.0.0.1:8788 and run `node scripts/check-pages.mjs http://127
 | `/arcade/catalog.json` | 5 minutes, then served stale while refreshing |
 | Covers | 7 days |
 | Game files (`/arcade/truffled/*`, `/arcade/ckv/*`) | 1 day, then revalidated with the ETag (no re-download if unchanged) |
+| `/seraph/storage/ruffle/*` (Flash emulator) | 1 day, then revalidated |
 | `/sw.js`, `/scramjet/*`, `/controller/*`, `/libcurl/*` | `no-cache`: kept in step with the Render server |
 
 Cloudflare's own edge cache is purged on every deploy. Pages compresses text files (Brotli/gzip) automatically.
@@ -142,6 +145,29 @@ Only games you own or have permission to distribute should be deployed. `cloudfl
 titles that are recognisably commercial products, console ROMs or unofficial ports. Those are **left out of the Pages
 build** (their files stay untouched in the repository) and listed in `CLOUDFLARE_RIGHTS_REVIEW.md`. If you do hold the
 rights to one, add its key to `allow` and rebuild. Regenerate the report with `npm run rights:report`.
+
+## Game status: what works and what can't
+
+Every Truffled game was opened in a real headless Chrome on the live site. Three kinds of failure turned up:
+
+1. **Fixed: Flash games without a Flash player.** About 20 Truffled Flash games load Ruffle (the open-source Flash
+   emulator, MIT/Apache-2.0) from `/seraph/storage/ruffle/ruffle.js`, which never existed. The build now ships Ruffle
+   from the `@ruffle-rs/ruffle` npm package to that path (and `server.js` serves it too). Hobo 1–7, Fancy Pants 3 and
+   World's Hardest Game, among others, now run.
+2. **Fixed: slow 404s.** Requests for files that don't exist (many games ask for `/js/main.js`) used to go through the
+   worker to Render, so a game could stall for a minute while Render woke up just to get a 404. The worker now only
+   forwards backend routes and requests made by proxied pages.
+3. **Not fixable here: game files that are not in the repository.** Most Truffled folders contain only the HTML page;
+   the SWF, Unity, Construct or Godot files it loads were never committed (on Render they fail the same way).
+   `scripts/check-games.mjs` (at build time) and `npm run audit:games` (headless Chrome, writes
+   `cloudflare/game-status.json`) list them in **`CLOUDFLARE_GAME_STATUS.md`**. Those games stay deployed, but the
+   catalog marks them `missing: 1`: the library hides them from featured rows and from "All games" (a switch shows
+   them), search lists them last with "Files missing", and the player warns before they start. If you have the files and
+   the right to host them, copy them into the game's folder and rebuild: the mark clears itself.
+
+A further set of games load their files from third-party CDNs that now refuse them (jsDelivr 403 for repositories
+such as `genizy/*` and `gn-math/*`; e.g. Run 2, Vex 2, Super Smash Flash). Nimbus can't fix those without hosting
+copies of the files, which needs your rights to them.
 
 ## Pre-existing problems found during testing (not caused by the migration)
 

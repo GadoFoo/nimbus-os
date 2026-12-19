@@ -14,8 +14,10 @@
  *   /nimbus-proxy/status    proxy status (+ access-key state)
  *   /nimbus-proxy/unlock    access-key unlock (sets the nimbus_key cookie)
  *   /wisp/                  WebSocket relay used by Scramjet (the fast engine)
- *   anything else           e.g. "/api/x" requested by a proxied page, which server.js redirects
- *                           back into /p/ using the Referer, exactly as before
+ *   "/x" from a proxied page e.g. "/api/x" requested by a page shown through /p/ (its Referer is
+ *                           under /p/), which server.js redirects back into /p/, exactly as before
+ * Any other path is answered from the static files (env.ASSETS), so a missing file is a fast 404
+ * from Cloudflare instead of a trip to Render.
  *
  * Because the browser only ever talks to the Pages origin, cookies, the service worker, the Wisp
  * WebSocket and the proxy's relative URLs all keep working unchanged: no CORS setup is needed.
@@ -67,8 +69,29 @@ async function forward(request, env) {
   }
 }
 
+// Paths only the Node.js server can answer.
+const BACKEND = /^\/(p|nimbus-proxy|wisp)\//;
+
+// server.js only redirects an unknown "/x" when the request came from a classic-proxy page
+// (Referer under /p/): it sends it back to the site that page belongs to.
+function fromProxiedPage(request, url) {
+  const ref = request.headers.get('referer');
+  if (!ref) return false;
+  try {
+    const r = new URL(ref);
+    return r.origin === url.origin && r.pathname.startsWith('/p/');
+  } catch {
+    return false;
+  }
+}
+
 export default {
   fetch(request, env) {
-    return forward(request, env);
+    const url = new URL(request.url);
+    if (BACKEND.test(url.pathname) || fromProxiedPage(request, url)) return forward(request, env);
+    // Anything else is a static file. A game page that asks for a file of its original website
+    // (say /js/main.js) gets Cloudflare's 404 at once instead of waiting for Render to wake up:
+    // games load such scripts in <head>, so that wait used to hold the whole game back.
+    return env.ASSETS.fetch(request);
   },
 };
