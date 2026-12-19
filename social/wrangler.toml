@@ -1,0 +1,48 @@
+# Nimbus Social: accounts, reviews, Nimbus Chat and Nimbus Multiplayer.
+#
+# A Cloudflare Worker, separate from the Pages site. The Pages site (cloudflare/_worker.js) forwards
+# every /api/social/* request to it through a service binding named SOCIAL, so the browser only
+# ever talks to the site's own origin (first-party cookies, no CORS).
+#
+#   D1 database   DB    accounts, sessions, reviews, messages, blocks, reports, room list, rate limits
+#   Durable Object HUB  UserHub: one per signed-in user; their live WebSocket(s) for chat and notifications
+#   Durable Object ROOM GameRoom: one per multiplayer room; authoritative game state and players' WebSockets
+#
+# Setup and deployment: see SOCIAL.md in the repository root.
+name = "nimbus-social"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+# Keep variables set in the Cloudflare dashboard (such as MODERATORS) when deploying from this file.
+keep_vars = true
+
+# Variables (set them in the dashboard: Workers & Pages > nimbus-social > Settings > Variables and Secrets):
+#   MODERATORS  comma-separated Nimbus usernames who can review reports, e.g. "gabe,ms_lee".
+#               They see a Moderation page in Nimbus Accounts. Empty = nobody.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nimbus-social"
+# Replace with the id printed by: npx wrangler d1 create nimbus-social
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "UserHub"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "GameRoom"
+
+# SQLite-backed Durable Objects (available on the Workers Free plan).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserHub", "GameRoom"]
+
+# Housekeeping: expired sessions, old rate-limit rows, abandoned rooms.
+[triggers]
+crons = ["17 * * * *"]
+
+[observability]
+enabled = true
