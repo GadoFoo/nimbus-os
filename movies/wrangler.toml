@@ -27,8 +27,8 @@ DEFAULT_REGION = "US"
 [[d1_databases]]
 binding = "DB"
 database_name = "nimbus-movies"
-# Replace with the id printed by: npx wrangler d1 create nimbus-movies
-database_id = "00000000-0000-0000-0000-000000000000"
+# Created with: npx wrangler d1 create nimbus-movies
+database_id = "e56f3a9f-23d0-4302-bf79-4745e858d2e9"
 migrations_dir = "migrations"
 
 # Workers Rate Limiting API: counters live in Cloudflare's edge, no database writes.

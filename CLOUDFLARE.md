@@ -26,7 +26,7 @@ Objects), not on Render. See [SOCIAL.md](SOCIAL.md) for setup. The `SOCIAL` bind
 commented out until that Worker is deployed, because Pages won't deploy with a binding to a missing Worker.
 
 The Nimbus Movies API runs on its own Worker too (`movies/`, with D1 and the edge cache). See [MOVIES.md](MOVIES.md).
-Its `MOVIES` binding follows the same rule: commented out until `nimbus-movies` is deployed.
+Its `MOVIES` binding is on; the `nimbus-movies` Worker must stay deployed, or Pages deploys will fail.
 
 ## Settings for the Cloudflare Pages project
 
