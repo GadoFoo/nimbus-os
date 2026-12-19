@@ -11,7 +11,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#0e0f11">
 <meta name="apple-mobile-web-app-title" content="Nimbus Math">
-<link rel="modulepreload" href="/ntp/math.js">
+<link rel="modulepreload" href="/ntp/math.js?v=3">
 <style>
 html,body{margin:0;min-height:100%;background:#0e0f11;color:#ececec;color-scheme:dark}
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
@@ -75,18 +75,23 @@ html,body{margin:0;min-height:100%;background:#0e0f11;color:#ececec;color-scheme
  * The browser keeps the downloaded files in its cache, so opening /desktop right after does not download them again.
  */
 const app = document.getElementById('app');
+// Bump MATH_V whenever public/ntp/math.js changes: a new URL means no browser can pair this page with an older cached copy.
+const MATH_V = '3';
 let math;
-async function mount() {
+async function mount(attempt = 1) {
   app.innerHTML = '<p class="boot-msg">Loading Nimbus Math…</p>';
-  try { math = await import('/ntp/math.js'); }
-  catch (e) {
+  try {
+    // The retry adds a unique query so it bypasses any cached copy.
+    math = await import('/ntp/math.js?v=' + MATH_V + (attempt > 1 ? '&r=' + Date.now() : ''));
+    if (typeof math.mountNimbusMath !== 'function') throw new Error('outdated module');
+    app.innerHTML = '';
+    const ui = math.mountNimbusMath(app, { intercept: t => (t.trim() === 'redirect' ? (openOS(), true) : false) });
+    ui.input.focus({ preventScroll: true });
+  } catch (e) {
+    if (attempt === 1) return mount(2);
     app.innerHTML = '<div class="boot-msg">Nimbus Math couldn’t load. Check your connection.<br><button type="button">Try again</button></div>';
-    app.querySelector('button').onclick = () => location.reload();
-    return;
+    app.querySelector('button').onclick = () => mount(2);
   }
-  app.innerHTML = '';
-  const ui = math.mountNimbusMath(app, { intercept: t => (t.trim() === 'redirect' ? (openOS(), true) : false) });
-  ui.input.focus({ preventScroll: true });
 }
 mount();
 

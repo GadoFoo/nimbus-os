@@ -837,6 +837,21 @@ export function compileFn(src, deg) {
 
 /* ======================================================================== UI */
 
+/*
+ * The previous home page (a "New Tab" page with a #ntp element) loaded this file and called createNimbusMath().
+ * A browser can still show that page from its cache. If it does, fetch the current page and reload once.
+ */
+function upgradeStalePage() {
+  try { if (sessionStorage.getItem('nimbusMath.upgraded')) return; sessionStorage.setItem('nimbusMath.upgraded', '1'); } catch { /* reload anyway */ }
+  fetch('/', { cache: 'reload' }).catch(() => {}).finally(() => location.reload());
+}
+if (typeof document !== 'undefined' && document.getElementById('ntp')) upgradeStalePage();
+export function createNimbusMath() {
+  upgradeStalePage();
+  const el = document.createElement('div');
+  return { el, open() {}, close() {}, isOpen: () => false };
+}
+
 export const ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2563eb"/><g fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round"><path d="M21 13.5v14M14 20.5h14M36 20.5h14M16.3 37.8l9.4 9.4M25.7 37.8l-9.4 9.4M36 38.8h14M36 46.2h14"/></g></svg>`;
 
 const EXAMPLES = [

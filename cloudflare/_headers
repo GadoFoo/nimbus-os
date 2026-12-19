@@ -7,13 +7,12 @@
 /*
   X-Content-Type-Options: nosniff
 
-# The desktop page: opens instantly from the browser cache and is refreshed in the background;
-# a new version reaches visitors within 5 minutes. (no-cache would re-download it on every
-# visit, because Pages sends no ETag for HTML.)
+# Nimbus Math home page (about 10 KB): always fetched fresh, so a visitor never gets an old copy of the
+# page paired with newer scripts. Pages sends no ETag for HTML, so this re-downloads it on each visit.
 /
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: no-cache
 /index.html
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: no-cache
 # The Nimbus OS desktop (downloaded by "redirect" on Nimbus Math, then opened from the browser cache).
 /desktop
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
