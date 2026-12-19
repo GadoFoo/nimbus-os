@@ -13,7 +13,7 @@ access-key cookie all stay on one origin. No CORS setup is needed and nothing in
 Static files never reach the worker or Render: `dist/_routes.json` sends them straight to the CDN.
 
 ```
-browser ──► Cloudflare Pages ──┬─ /, /arcade/*, /seraph/*, /scramjet/*, /controller/*, /libcurl/*, /sw.js ─► CDN (static)
+browser ──► Cloudflare Pages ──┬─ /, /ntp/*, icons, /arcade/*, /seraph/*, /scramjet/*, /controller/*, /libcurl/*, /sw.js ─► CDN (static)
                                └─ everything else ─► _worker.js ─┬─ /p/*, /nimbus-proxy/*, /wisp/ ─► Render (server.js)
                                                                  ├─ any path requested by a proxied page (Referer under /p/) ─► Render
                                                                  └─ anything else ─► static 404 (no Render wake-up)
@@ -106,6 +106,8 @@ Then open http://127.0.0.1:8788 and run `node scripts/check-pages.mjs http://127
 | Path | Browser cache |
 |---|---|
 | `/`, `/index.html` | 5 minutes, then refreshed in the background (Pages sends no ETag for HTML, so `no-cache` would re-download it on every visit) |
+| `/ntp/*` (Nimbus Math on the New Tab page) | 5 minutes, then refreshed in the background (same as the page) |
+| `/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png`, `/icon-*.png`, `/site.webmanifest` | 1 day |
 | `/arcade/catalog.json` | 5 minutes, then served stale while refreshing |
 | Covers | 7 days |
 | Game files (`/arcade/truffled/*`, `/arcade/ckv/*`) | 1 day, then revalidated with the ETag (no re-download if unchanged) |

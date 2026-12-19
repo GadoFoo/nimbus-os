@@ -466,8 +466,12 @@ const STATIC_TYPES = {
   '.wasm':'application/wasm','.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav',
   '.mp4':'video/mp4','.webm':'video/webm','.woff':'font/woff','.woff2':'font/woff2',
   '.ttf':'font/ttf','.data':'application/octet-stream','.bin':'application/octet-stream',
-  '.unityweb':'application/octet-stream','.xml':'application/xml','.txt':'text/plain; charset=utf-8'
+  '.unityweb':'application/octet-stream','.xml':'application/xml','.txt':'text/plain; charset=utf-8',
+  '.webmanifest':'application/manifest+json; charset=utf-8'
 };
+// Site icons and the web app manifest, served from public/ at the site root.
+const ROOT_FILES = new Set(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',
+  '/icon-maskable-512.png', '/site.webmanifest']);
 function servePublic(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return false; }
@@ -480,6 +484,8 @@ function servePublic(req, res) {
     ['/arcade/ckv-covers/', path.join(__dirname, 'Nimbus-CKV-games', 'ckv-main', 'covers')],
     ['/arcade/ckv/', path.join(__dirname, 'Nimbus-CKV-games', 'ckv-main', 'ckv')],
     ['/arcade/', path.join(PUBLIC_DIR, 'arcade')],
+    // New Tab page: Nimbus Math (public/ntp/math.js).
+    ['/ntp/', path.join(PUBLIC_DIR, 'ntp')],
     // Ruffle (Flash emulator, npm @ruffle-rs/ruffle): Truffled's Flash games load it from this path.
     ['/seraph/storage/ruffle/', path.join(__dirname, 'node_modules', '@ruffle-rs', 'ruffle')]
   ];
@@ -488,7 +494,8 @@ function servePublic(req, res) {
   else if (pathname.startsWith('/covers/')) pathname = '/arcade/truffled-covers/' + pathname.slice('/covers/'.length);
 
   let file = null;
-  for (const [prefix, root] of roots) {
+  if (ROOT_FILES.has(pathname) && fs.existsSync(path.join(PUBLIC_DIR, pathname.slice(1)))) file = path.join(PUBLIC_DIR, pathname.slice(1));
+  for (const [prefix, root] of file ? [] : roots) {
     if (!pathname.startsWith(prefix)) continue;
     const relative = pathname.slice(prefix.length);
     const candidate = path.resolve(root, relative);
@@ -500,7 +507,8 @@ function servePublic(req, res) {
   const st = fs.statSync(file);
   const type = STATIC_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const headers = { 'content-type': type, 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
-    'cache-control': /\.(html?|json)$/i.test(file) ? 'no-cache' : 'public, max-age=604800, immutable' };
+    'cache-control': /\.(html?|json)$/i.test(file) || pathname.startsWith('/ntp/') ? 'no-cache'
+      : ROOT_FILES.has(pathname) ? 'public, max-age=86400' : 'public, max-age=604800, immutable' };
   const range = req.headers.range;
   if (range) {
     const m = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -561,7 +569,6 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'Accept-Encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
       return res.end(gz ? pageGz : page);
     }
-    if (u === '/favicon.ico') return send(res, 204, '');
     if (servePublic(req, res)) return;
     if (ADVANCED) {
       if (u === '/sw.js') return send(res, 200, SW_JS, 'application/javascript; charset=utf-8', { 'cache-control': 'no-cache' });
