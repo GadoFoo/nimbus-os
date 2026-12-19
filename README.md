@@ -10,9 +10,21 @@ This build adds the Truffled and CKV browser-game collections to the Nimbus OS d
 
 ## Nimbus Math home page and "redirect"
 - `/` (`index.html`) is **Nimbus Math**: tab title "Nimbus Math", its own icon (`public/math-icon*`). Only Nimbus Math
-  (`public/ntp/math.js`, runs in the browser) loads here: step-by-step arithmetic with exact fractions, linear and quadratic
-  equations, factors, GCD/LCM, roots, percentages, expand/factor, derivatives, and a grapher.
-- Typing the exact word `redirect` in the box and pressing Enter (or Solve) switches the tab to "New Tab" with the grey
+  (`public/ntp/math.js`, runs in the browser) loads here. Its tabs:
+  - **Ask**: type a problem or a topic and it shows *how* to solve it, not the answer: the method or theorem, a worked
+    example with different numbers, step-by-step hints that stop before the last step, and a box that checks your answer
+    without revealing it.
+  - **Methods**: 54 theorems, formulas and methods (grade 6 to Algebra 2), searchable, each with steps, an example and a
+    common mistake.
+  - **Practice**: original questions in the style of district benchmarks and state tests for Grade 6, 7, 8 and Algebra 1,
+    tagged with their Common Core standard; free-response practice by topic, or a 10-question multiple-choice practice test
+    with a timer, score, breakdown by standard and full solutions.
+  - **Flashcards**: theorems, formulas, vocabulary, multiplication facts, squares and roots, fraction/decimal/percent,
+    exponent rules and special angles.
+  - **Graph**: the function grapher.
+  The study tools live in `public/ntp/learn.js`, loaded the first time they're used. Run `node scripts/test-learn.mjs` after
+  changing it (it generates every question type hundreds of times and checks the answers), and bump `LEARN_V` in math.js.
+- Typing the exact word `redirect` in the box and pressing Enter (or Show me how) switches the tab to "New Tab" with the grey
   new-tab icon (`public/favicon.*`), then downloads the desktop (`/desktop`, `desktop.html`) and the game catalog with real
   progress and checks the Nimbus server. If a download fails it offers **Try again** / **Back to Nimbus Math**.
   When everything is in, it opens `/desktop` from the browser cache.
