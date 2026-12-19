@@ -14,3 +14,11 @@ BACKEND_URL = "https://nimbus-os-lwoz.onrender.com"
 # Secret (do not put it in this file): EDGE_SECRET
 #   set it in Cloudflare (Pages project > Settings > Variables and Secrets, type "Secret")
 #   AND on Render (Environment) to the same random value.
+
+# Nimbus accounts, reviews, chat and multiplayer: the separate "nimbus-social" Worker in social/
+# (D1 + Durable Objects). dist/_worker.js sends /api/social/* to it through this binding.
+# Deploy that Worker first (see SOCIAL.md); until it exists, /api/social/* answers 503 and the
+# rest of Nimbus OS works as before.
+[[services]]
+binding = "SOCIAL"
+service = "nimbus-social"

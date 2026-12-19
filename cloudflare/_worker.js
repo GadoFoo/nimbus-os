@@ -26,6 +26,11 @@
  *   BACKEND_URL   Render service URL. Default: https://nimbus-os-lwoz.onrender.com
  *   EDGE_SECRET   optional secret, set to the same value on Render, so Render can trust the
  *                 visitor IP this function sends (keeps per-visitor rate limits working).
+ *
+ * Nimbus Accounts, reviews, Nimbus Chat and Nimbus Multiplayer (/api/social/*) are served by a separate
+ * Worker, "nimbus-social" (social/ in this repository), reached through the service binding SOCIAL
+ * (wrangler.toml [[services]]). The request is handed over unchanged, WebSocket upgrades included, so
+ * cookies stay first-party. See SOCIAL.md.
  */
 const DEFAULT_BACKEND = 'https://nimbus-os-lwoz.onrender.com';
 
@@ -85,9 +90,19 @@ function fromProxiedPage(request, url) {
   }
 }
 
+async function social(request, env) {
+  if (env.SOCIAL && typeof env.SOCIAL.fetch === 'function') {
+    try { return await env.SOCIAL.fetch(request); } catch (e) { /* Worker missing or failing: answer like it isn't set up */ }
+  }
+  return new Response(JSON.stringify({ ok: false, error: 'social_unavailable', message: 'Nimbus accounts aren’t set up on this server yet.' }),
+    { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
+    // Pages shown through the classic proxy share this origin; their requests never reach the social API.
+    if (url.pathname.startsWith('/api/social/') && !fromProxiedPage(request, url)) return social(request, env);
     if (BACKEND.test(url.pathname) || fromProxiedPage(request, url)) return forward(request, env);
     // Anything else is a static file. A game page that asks for a file of its original website
     // (say /js/main.js) gets Cloudflare's 404 at once instead of waiting for Render to wake up:
