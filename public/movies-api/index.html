@@ -16,8 +16,9 @@
 <div class="wrap">
   <aside class="side" aria-label="On this page">
     <b>Start</b><a href="#overview">Overview</a><a href="#format">Response format</a><a href="#movie-object">Movie object</a><a href="#try">Try it</a>
-    <b>Lists</b><a href="#trending">Trending</a><a href="#popular">Popular</a><a href="#latest">Latest</a><a href="#search">Search</a><a href="#genres">Genres</a><a href="#discover">Discover</a>
-    <b>One movie</b><a href="#movie">Details</a><a href="#images">Images</a><a href="#cast">Cast</a><a href="#sources">Sources</a>
+    <b>Lists</b><a href="#trending">Trending</a><a href="#popular">Popular</a><a href="#latest">Latest</a><a href="#search">Search</a><a href="#genres">Genres</a><a href="#discover">Discover</a><a href="#free">Free library</a>
+    <b>One movie</b><a href="#movie">Details</a><a href="#images">Images</a><a href="#cast">Cast</a><a href="#sources">Sources</a><a href="#recommendations">Recommendations</a>
+    <b>Playback</b><a href="#play">Play</a><a href="#subtitles">Subtitles</a>
     <b>Reference</b><a href="#health">Health</a><a href="#errors">Errors</a><a href="#limits">Rate limits</a><a href="#caching">Caching</a><a href="#auth">Authentication</a><a href="#attribution">Data sources</a>
   </aside>
   <main>
@@ -66,7 +67,7 @@
       <tr><td><code>director</code>, <code>directors</code>, <code>cast</code>, <code>crew</code></td><td></td><td>details · first 30 cast members</td></tr>
       <tr><td><code>tagline</code>, <code>status</code>, <code>budget</code>, <code>revenue</code>, <code>homepage</code>, <code>imdb_id</code></td><td></td><td>details</td></tr>
       <tr><td><code>images</code></td><td>{ posters, backdrops, logos }</td><td>details · same as <a href="#images">/images</a></td></tr>
-      <tr><td><code>trailers</code></td><td>array</td><td>details · official YouTube trailers with an <code>embed_url</code></td></tr>
+      <tr><td><code>trailers</code></td><td>array</td><td>details · official YouTube trailers (name, <code>url</code> on YouTube)</td></tr>
       <tr><td><code>streaming</code>, <code>sources</code></td><td></td><td>details · same as <a href="#sources">/sources</a> for your region</td></tr>
     </table>
 
@@ -101,12 +102,24 @@
     <section class="ep" id="genres"><header><span class="get">GET</span><code>/api/movies/genres</code><span class="ttl">cached 7 days</span></header><div>
 <pre>{ "success": true, "data": [ { "id": 28, "name": "Action", "slug": "action" }, { "id": 878, "name": "Science Fiction", "slug": "science-fiction" }, … ] }</pre></div></section>
 
-    <section class="ep" id="discover"><header><span class="get">GET</span><code>/api/movies/discover?genre=</code><span class="ttl">cached 6 h</span></header><div>
+    <section class="ep" id="discover"><header><span class="get">GET</span><code>/api/movies/discover?genre=&amp;availability=</code><span class="ttl">cached 6 h (12 h with availability)</span></header><div>
       <table><tr><th>Parameter</th><th></th></tr>
-        <tr><td><code>genre</code></td><td>Required. A genre <code>id</code>, <code>slug</code> or name from <a href="#genres">/genres</a>: <code>28</code>, <code>action</code>, <code>science-fiction</code>.</td></tr>
+        <tr><td><code>genre</code></td><td>A genre <code>id</code>, <code>slug</code> or name from <a href="#genres">/genres</a>: <code>28</code>, <code>action</code>, <code>science-fiction</code>. Required unless <code>availability</code> is given.</td></tr>
+        <tr><td><code>availability</code></td><td>Optional. <code>free</code>: films JustWatch lists as free or free with ads in the region (Tubi, Pluto TV, …). <code>subscription</code>: films included with a subscription service there. <code>region</code> works as on <a href="#movie">details</a>.</td></tr>
         <tr><td><code>sort</code></td><td><code>popular</code> (default), <code>rating</code> (needs 300+ votes) or <code>newest</code>.</td></tr>
         <tr><td><code>page</code></td><td>Optional, 1–500.</td></tr></table>
-      <pre>GET /api/movies/discover?genre=comedy&amp;sort=rating</pre></div></section>
+      <pre>GET /api/movies/discover?genre=comedy&amp;sort=rating
+GET /api/movies/discover?availability=free&amp;region=US</pre></div></section>
+
+    <section class="ep" id="free"><header><span class="get">GET</span><code>/api/movies/free</code><span class="ttl">cached 7 days</span></header><div>
+      <p>The free library: films the Nimbus Movies app can play itself. They come from the Internet Archive's <a href="https://archive.org/details/feature_films" rel="noopener" target="_blank">Feature Films</a> collection, only items whose uploader marked them public domain or Creative Commons, most watched first. Each is matched to TMDB by exact title and year (±1), so it has proper posters, genres and a details page; items TMDB doesn't know or marks adult are left out, and so are exploitation films and graphic atrocity footage. <code>page</code> is 1–200; pages can hold fewer than 40 films after this filtering.</p>
+<pre>GET /api/movies/free?page=1
+
+{ "success": true,
+  "data": [ { "id": "3085", "title": "His Girl Friday", "release_year": 1940, "genres": ["Comedy", "Romance"], "poster": "…", …,
+              "free": { "provider": "Internet Archive", "identifier": "his_girl_friday", "license": "http://creativecommons.org/licenses/publicdomain/",
+                        "license_name": "Public domain", "playable": true } }, … ],
+  "meta": { "page": 1, "total_pages": 180, "source": "Internet Archive", … } }</pre></div></section>
 
     <h2>One movie</h2>
     <p>Ids are positive whole numbers. These endpoints share one cached record per movie (24 h), so opening a movie and then its cast or images costs one provider request in total.</p>
@@ -121,9 +134,12 @@
             "content_rating": "R", "content_rating_region": "US", "director": "David Fincher",
             "cast": [ { "id": 819, "name": "Edward Norton", "character": "Narrator", "photo": "https://image.tmdb.org/t/p/w185/….jpg" }, … ],
             "language": "en", "popularity": 61.4, "rating": { "average": 8.4, "count": 30000 },
-            "poster": "…", "backdrop": "…", "trailers": [ { "name": "Official Trailer", "embed_url": "https://www.youtube-nocookie.com/embed/…" } ],
+            "poster": "…", "backdrop": "…", "trailers": [ { "name": "Official Trailer", "url": "https://www.youtube.com/watch?v=…" } ],
             "streaming": { "region": "US", "available": true, "regions_with_providers": ["AU", "GB", "US", …] },
-            "sources": [ … see /sources … ] } }</pre></div></section>
+            "availability": { "status": "subscription", "playable": false, "play_id": null },
+            "recommendations": [ … movies, see /recommendations … ],
+            "sources": [ … see /sources … ] } }</pre>
+      <p><code>availability.status</code> is one label for how the film can be watched in the region, best option first: <code>free</code> (Nimbus Movies can play it, or a service offers it free), <code>free_with_ads</code>, <code>subscription</code>, <code>rent_or_buy</code> or <code>unavailable</code>. When <code>playable</code> is true, <code>play_id</code> is the id for <a href="#play">/play</a>.</p></div></section>
 
     <section class="ep" id="images"><header><span class="get">GET</span><code>/api/movies/{id}/images</code><span class="ttl">cached 24 h</span></header><div>
       <p>Up to 20 posters and backdrops and 5 title logos. Each image has <code>small</code>, <code>large</code> and <code>original</code> URLs plus <code>width</code>, <code>height</code> and <code>language</code>.</p></div></section>
@@ -132,25 +148,48 @@
       <p><code>directors</code>, the first 30 <code>cast</code> members with their character, and key <code>crew</code> (director, writers, producers, composer, cinematographer, editor).</p></div></section>
 
     <section class="ep" id="sources"><header><span class="get">GET</span><code>/api/movies/{id}/sources</code><span class="ttl">cached 12 h</span></header><div>
-      <p>Where the movie can be watched legally, for one <code>region</code>. If there is nowhere, <code>sources</code> is an empty array.</p>
-      <div class="note">Sources come from two places only. <b>JustWatch</b> (through TMDB) lists the services that carry a film in a country; it doesn't publish direct links, so <code>playback_url</code> is <code>null</code> and <code>watch_page_url</code> opens a page linking to each service. The <b>Internet Archive</b> is used for older films whose uploaders marked them public domain or Creative Commons; those have a real <code>playback_url</code> and an <code>embed_url</code>. No other sites are searched, and no link is ever made up.</div>
+      <p>Where the movie can be watched legally in one <code>region</code>: one entry per service, with every way it offers the film and an official web address. If there is nowhere, <code>sources</code> is an empty array. Nimbus Movies never hosts films; it plays only the openly licensed Internet Archive ones (<code>playable: true</code>), streamed from archive.org.</p>
+      <div class="note">Availability comes from two places only. <b>JustWatch</b> (through TMDB) lists the services that carry a film in a country and how (subscription, free, rent, buy). JustWatch doesn't publish links to the film's page on each service, so <code>url</code> is the service's own search for the title where it has a public search page (<code>url_type: "search"</code>), otherwise its official home page (<code>"homepage"</code>). For a service we have no official address for, <code>url</code> is <code>null</code>. The <b>Internet Archive</b> is listed for older films whose uploaders marked them public domain or Creative Commons; <code>url</code> is the film's own page (<code>"title"</code>). No other sites are searched, and no availability or link is made up.</div>
       <table><tr><th>Field</th><th></th></tr>
-        <tr><td><code>provider</code>, <code>provider_id</code>, <code>logo</code></td><td>Who offers it</td></tr>
-        <tr><td><code>type</code></td><td><code>free</code>, <code>free_with_ads</code>, <code>subscription</code>, <code>rent</code> or <code>buy</code></td></tr>
-        <tr><td><code>playback_url</code></td><td>Direct page for the film, or <code>null</code> when the provider doesn't publish one</td></tr>
-        <tr><td><code>watch_page_url</code></td><td>Page with links to the services</td></tr>
-        <tr><td><code>embeddable</code>, <code>embed_url</code></td><td>Whether it can play inside Nimbus OS</td></tr>
-        <tr><td><code>quality</code></td><td>Video quality when the provider states it, otherwise <code>null</code></td></tr>
+        <tr><td><code>provider</code>, <code>provider_id</code>, <code>logo</code></td><td>The service, its id and its logo (92 px)</td></tr>
+        <tr><td><code>offers</code></td><td>Any of <code>free</code>, <code>free_with_ads</code>, <code>subscription</code>, <code>rent</code>, <code>buy</code>, best first</td></tr>
+        <tr><td><code>url</code>, <code>url_type</code></td><td>Official address to watch from (<code>title</code>, <code>search</code> or <code>homepage</code>), or <code>null</code></td></tr>
         <tr><td><code>availability</code>, <code>regions</code></td><td><code>available</code>; the countries it applies to (<code>null</code> = no known restriction)</td></tr>
-        <tr><td><code>license</code></td><td>Internet Archive only: the licence the film was published under</td></tr></table>
+        <tr><td><code>data_source</code>, <code>license</code>, <code>license_name</code></td><td><code>JustWatch</code> or <code>Internet Archive</code>; the licence for Internet Archive films</td></tr>
+        <tr><td><code>playable</code>, <code>play_id</code></td><td>Internet Archive films only: the app can play it with <a href="#play">/play/{play_id}</a></td></tr></table>
+      <p>The response also has <code>watch_page_url</code> (TMDB's where-to-watch page for the region) and <code>meta.regions_with_providers</code>, the countries where any service offers the film. Entries are ordered free first, then subscription, rent and buy, then by JustWatch's ranking.</p>
 <pre>GET /api/movies/550/sources?region=US
 
 { "success": true,
   "data": { "id": "550", "title": "Fight Club", "region": "US",
             "watch_page_url": "https://www.themoviedb.org/movie/550-fight-club/watch?locale=US",
-            "sources": [ { "provider": "Netflix", "type": "subscription", "playback_url": null, "embeddable": false,
-                           "watch_page_url": "https://www.themoviedb.org/movie/550-fight-club/watch?locale=US",
-                           "quality": null, "availability": "available", "regions": ["US"], "data_source": "JustWatch" } ] } }</pre></div></section>
+            "sources": [ { "provider": "Netflix", "provider_id": "justwatch:8", "logo": "https://image.tmdb.org/t/p/w92/….jpg",
+                           "offers": ["subscription"], "url": "https://www.netflix.com/search?q=Fight%20Club", "url_type": "search",
+                           "availability": "available", "regions": ["US"], "data_source": "JustWatch" },
+                         { "provider": "Amazon Video", "offers": ["rent", "buy"],
+                           "url": "https://www.primevideo.com/search/ref=atv_nb_sr?phrase=Fight%20Club", "url_type": "search", … } ] },
+  "meta": { "regions_with_providers": ["AU", "CA", "GB", "US", …], … } }</pre></div></section>
+
+    <section class="ep" id="recommendations"><header><span class="get">GET</span><code>/api/movies/{id}/recommendations</code><span class="ttl">cached 24 h</span></header><div>
+      <p>Up to 20 movies like this one (TMDB's recommendations), without adult titles or films with no poster. Also included in the details response as <code>recommendations</code>.</p></div></section>
+
+    <h2>Playback</h2>
+    <p>Only Internet Archive films that are public domain or Creative Commons can be played. The licence is checked on the Archive item itself every time its files are looked up, so an id can't be used to play anything else. Files stream from archive.org; nothing is copied to Cloudflare.</p>
+
+    <section class="ep" id="play"><header><span class="get">GET</span><code>/api/movies/play/{archive_id}</code><span class="ttl">cached 7 days</span></header><div>
+      <p>The browser-playable copies of one film (H.264 MP4, best first, at most 4), its subtitle tracks, licence and links. <code>403 not_playable</code> if the item isn't openly licensed or isn't a film; <code>404 not_playable</code> if it has no MP4.</p>
+<pre>GET /api/movies/play/his_girl_friday
+
+{ "success": true,
+  "data": { "identifier": "his_girl_friday", "title": "His Girl Friday", "year": 1940, "duration": 5505,
+            "license": "http://creativecommons.org/licenses/publicdomain/", "license_name": "Public domain",
+            "sources": [ { "label": "480p", "url": "https://archive.org/download/his_girl_friday/his_girl_friday.mp4", "type": "video/mp4", "height": 480 },
+                         { "label": "240p", "url": "https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4", … } ],
+            "subtitles": [ { "label": "English (auto-generated)", "format": "srt", "path": "/api/movies/play/his_girl_friday/subtitles/0", "url": "…" } ],
+            "details_url": "https://archive.org/details/his_girl_friday", "embed_url": "https://archive.org/embed/his_girl_friday", … } }</pre></div></section>
+
+    <section class="ep" id="subtitles"><header><span class="get">GET</span><code>/api/movies/play/{archive_id}/subtitles/{n}</code><span class="ttl">cached 7 days</span></header><div>
+      <p>Subtitle track <code>n</code> of a playable film as WebVTT text in <code>data.vtt</code>, ready for a <code>&lt;track&gt;</code>. archive.org doesn't let browsers read subtitle files from other sites, so the API fetches the file (only one listed in that film's own metadata) and converts it.</p></div></section>
 
     <h2 id="health">Health</h2>
     <section class="ep"><header><span class="get">GET</span><code>/api/movies/health</code><span class="ttl">not cached</span></header><div>
@@ -189,7 +228,7 @@
     <div class="attr"><a href="https://www.themoviedb.org/" rel="noopener" target="_blank"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB"></a><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>
     <div class="attr"><span>Where-to-watch data provided by <a href="https://www.justwatch.com/" rel="noopener" target="_blank">JustWatch</a>.</span></div>
     <div class="attr"><span>Public-domain and Creative Commons films from the <a href="https://archive.org/details/feature_films" rel="noopener" target="_blank">Internet Archive</a>.</span></div>
-    <p>Movie data, posters and images belong to their owners and are provided by TMDB under its <a href="https://www.themoviedb.org/api-terms-of-use" rel="noopener" target="_blank">API terms</a>, for non-commercial use. None of these sources grants streaming rights; the API only reports where a film is offered.</p>
+    <p>Movie data, posters and images belong to their owners and are provided by TMDB under its <a href="https://www.themoviedb.org/api-terms-of-use" rel="noopener" target="_blank">API terms</a>, for non-commercial use. Streaming rights come only from each Internet Archive film's own public-domain or Creative Commons licence; for every other film the API only reports where it is offered.</p>
     <p class="foot">Nimbus Movies API is part of Nimbus OS. Source: <code>movies/</code> in the Nimbus OS repository.</p>
   </main>
 </div>

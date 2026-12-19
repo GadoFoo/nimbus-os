@@ -49,12 +49,12 @@ for (const [p, type] of [['/ntp/math.js', /javascript/], ['/favicon.ico', /image
 }
 
 // 1c. Nimbus Movies: app code, API docs/status pages, and the API answering as JSON (503 until it's set up)
-for (const [p, type, has] of [['/movies/movies.js?v=1', /javascript/, 'export function init'], ['/movies-api/', /text\/html/, 'Nimbus Movies API'],
+for (const [p, type, has] of [['/movies/movies.js?v=2', /javascript/, 'export function init'], ['/movies-api/', /text\/html/, 'Nimbus Movies API'],
   ['/movies-api/status', /text\/html/, 'Nimbus Movies API status'], ['/movies-api/docs.js', /javascript/, '/api/movies/health']]) {
   const fr = await get(p); const t = await fr.text();
   ok(fr.status === 200 && type.test(fr.headers.get('content-type') || '') && t.includes(has), `${p} -> ${fr.status} ${fr.headers.get('content-type')}`);
 }
-ok(desk.includes("import('/movies/movies.js?v=1')"), '/desktop does not load Nimbus Movies');
+ok(desk.includes("import('/movies/movies.js?v=2')"), '/desktop does not load Nimbus Movies');
 { const ar = await get('/api/movies/health'); const ab = await ar.json().catch(() => null);
   ok(ab && (ar.status === 200 ? ab.success === true : ar.status === 503 && ab.success === false), `/api/movies/health -> ${ar.status} ${JSON.stringify(ab).slice(0, 120)}`);
   console.log(`  movies API: ${ar.status === 200 ? ab.data.status : ab?.error?.code || ar.status}`); }

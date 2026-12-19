@@ -18,8 +18,11 @@ export const tmdb = {
     const u = new URL(base + path);
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
     const headers = { accept: 'application/json' };
-    if (env.TMDB_TOKEN) headers.authorization = 'Bearer ' + env.TMDB_TOKEN;
-    else u.searchParams.set('api_key', env.TMDB_API_KEY);
+    // TMDB offers two credentials: the long "API Read Access Token" (sent as a Bearer header) and the short
+    // 32-character "API Key" (sent as ?api_key=). Accept either in either secret, since they're easy to mix up.
+    const cred = String(env.TMDB_TOKEN || env.TMDB_API_KEY).trim();
+    if (/^[0-9a-f]{32}$/i.test(cred)) u.searchParams.set('api_key', cred);
+    else headers.authorization = 'Bearer ' + cred;
     return upstream(u.toString(), { headers }, { name: 'TMDB' });
   },
 
@@ -42,15 +45,18 @@ export const tmdb = {
   async search(env, q, page, year, genres) {
     return page_(await this.call(env, '/search/movie', { query: q, page, include_adult: false, language: 'en-US', primary_release_year: year }), genres);
   },
-  async discover(env, genreId, page, sort, genres) {
+  // genreId may be null when filtering by availability only. monetization ('free|ads', 'flatrate') limits results
+  // to films JustWatch lists as offered that way in `region`.
+  async discover(env, genreId, page, sort, genres, { region, monetization } = {}) {
     return page_(await this.call(env, '/discover/movie', { with_genres: genreId, page, include_adult: false, language: 'en-US',
-      sort_by: sort, 'vote_count.gte': sort === 'vote_average.desc' ? 300 : 20 }), genres);
+      sort_by: sort, 'vote_count.gte': sort === 'vote_average.desc' ? 300 : monetization ? 50 : 20,
+      ...(monetization ? { watch_region: region, with_watch_monetization_types: monetization } : {}) }), genres);
   },
 
   // Everything about one movie in a single TMDB request (append_to_response).
   async movie(env, id) {
     const d = await this.call(env, `/movie/${id}`, {
-      language: 'en-US', append_to_response: 'credits,images,release_dates,videos,watch/providers',
+      language: 'en-US', append_to_response: 'credits,images,release_dates,videos,watch/providers,recommendations',
       include_image_language: 'en,null',
     });
     if (!d || d.adult) return null;
@@ -89,12 +95,14 @@ export const tmdb = {
         backdrops: (d.images?.backdrops || []).slice(0, 20).map(i => image(i, 'w780', 'w1280')),
         logos: (d.images?.logos || []).slice(0, 5).map(i => image(i, 'w300', 'w500')),
       },
-      // Official trailers and clips on YouTube: those are published by the studios for embedding.
+      // Official trailers on YouTube. The app plays them with YouTube's own embedded player.
       trailers: (d.videos?.results || []).filter(v => v.site === 'YouTube' && /^[\w-]{11}$/.test(v.key) && ['Trailer', 'Teaser'].includes(v.type))
         .sort((a, b) => (b.official - a.official) || (a.type === 'Trailer' ? -1 : 1)).slice(0, 4)
         .map(v => ({ name: v.name, type: v.type, official: !!v.official, site: 'YouTube', key: v.key,
-          url: `https://www.youtube.com/watch?v=${v.key}`, embed_url: `https://www.youtube-nocookie.com/embed/${v.key}` })),
+          url: `https://www.youtube.com/watch?v=${v.key}` })),
       watch_providers: watch,
+      // "More like this": TMDB's recommendations for this film.
+      recommendations: (d.recommendations?.results || []).filter(m => !m.adult && m.poster_path).slice(0, 20).map(base),
     };
   },
 };

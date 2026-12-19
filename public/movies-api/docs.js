@@ -62,6 +62,7 @@
       row('Database (D1)', c.database.status, c.database.status === 'ok' ? `${c.database.cached_entries} cached entries` : esc(c.database.message || 'Unavailable')),
       row('Edge cache', c.cache.status, c.cache.status === 'ok' ? 'Working' : 'Unavailable'),
       ...c.providers.map(p => row(`Data provider: ${esc(p.name)}`, p.status, p.status === 'ok' ? `${p.latency_ms} ms` : p.status === 'not_configured' ? 'No API key set' : esc(p.message || 'Down'))),
+      ...(c.playback ? [row(`Free films: ${esc(c.playback.name)}`, c.playback.status, c.playback.status === 'ok' ? `${c.playback.latency_ms} ms` : 'Unreachable: free films can’t play right now')] : []),
     ].join('');
     $('#h-time').textContent = 'Checked ' + new Date().toLocaleTimeString();
     btn.disabled = false;

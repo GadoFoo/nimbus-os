@@ -667,12 +667,12 @@ const APPS={
  accounts:{n:'Nimbus Accounts',i:'accounts',w:820,h:600,f:socialApp('accounts'),single:1},
  chat:{n:'Nimbus Chat',i:'chat',w:940,h:640,f:socialApp('chat'),single:1},
  mp:{n:'Nimbus Multiplayer',i:'mp',w:1100,h:720,f:socialApp('multiplayer'),single:1},
- movies:{n:'Nimbus Movies',i:'movies',w:1080,h:720,f:moviesApp,single:1},
+ movies:{n:'Nimbus Movies',i:'movies',w:1240,h:800,f:moviesApp,single:1},
 };
-/* ---------- Nimbus Movies: loaded only when opened; data from the Nimbus Movies API (/api/movies) ---------- */
+/* ---------- Nimbus Movies: loaded only when opened; data from the Nimbus Movies API (/api/movies); plays free films ---------- */
 let moviesP=null;
 function moviesApp(body,win,arg){body.innerHTML='<div style="display:grid;place-items:center;height:100%;color:var(--mu)">Loading…</div>';
- (moviesP||(moviesP=import('/movies/movies.js?v=1').then(m=>m.init({esc,toast})).catch(e=>{moviesP=null;throw e}))).then(M=>M.movies(body,win,arg))
+ (moviesP||(moviesP=import('/movies/movies.js?v=2').then(m=>m.init({esc,toast,icon:I.movies})).catch(e=>{moviesP=null;throw e}))).then(M=>M.movies(body,win,arg))
  .catch(()=>{body.innerHTML=`<div style="display:grid;place-items:center;height:100%;text-align:center;padding:24px"><div><b>Couldn't load Nimbus Movies</b><p style="color:var(--mu)">Check your connection, then close and reopen it.</p></div></div>`})}
 /* ---------- Nimbus social (accounts, reviews, chat, multiplayer): loaded only when used ---------- */
 let socialP=null;const BADGE={};
