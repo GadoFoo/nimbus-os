@@ -78,6 +78,10 @@ body.acctitle .win.act .tb{background:var(--grad);color:var(--on-acc)}
 .tb button svg{width:10px;height:10px}
 .tb button:hover{background:var(--hov2)}
 .tb .x:hover{background:var(--bad)!important;color:#fff}
+.tb .rv svg{width:13px;height:13px}
+.tk .bd{position:absolute;top:3px;right:3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#ef4444;color:#fff;font:700 10.5px/17px var(--f);text-align:center;font-style:normal;box-shadow:0 0 0 2px var(--pane)}
+.tk .bd[hidden]{display:none}
+.st-av.usr{background:none;border-radius:50%}
 .wb{flex:1;position:relative;overflow:auto;min-height:0}
 .rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;z-index:2}
 .win.max .rs{display:none}
@@ -567,11 +571,14 @@ downloads:`<svg viewBox="0 0 48 48"><path d="M4 12a3 3 0 0 1 3-3h12l4 4h18a3 3 0
 photo:`<svg viewBox="0 0 48 48">${sq('#0063b1')}<rect x="10" y="13" width="28" height="22" rx="2" fill="#fff"/><path d="M12 33l8-9 5 5 4-4 7 8z" fill="#2e9e44"/><circle cx="31" cy="19" r="2.5" fill="#ffc83d"/></svg>`,
 media:`<svg viewBox="0 0 48 48">${sq('#c30052')}<path d="M19 14v20l16-10z" fill="#fff"/></svg>`,
 file:`<svg viewBox="0 0 48 48"><path d="M10 4h20l9 9v31H10z" fill="#f4f6f8" stroke="#8a96a3" stroke-width="1.5"/><path d="M30 4v9h9" fill="#dde3ea" stroke="#8a96a3" stroke-width="1.5"/><rect x="15" y="27" width="19" height="9" rx="1.5" fill="#5a6b7d"/></svg>`,
+accounts:`<svg viewBox="0 0 48 48">${sq('#0d9488')}<circle cx="24" cy="19.5" r="6.5" fill="#fff"/><path d="M12.5 36.5c1.6-6.2 6.2-9.3 11.5-9.3s9.9 3.1 11.5 9.3" fill="#fff"/><circle cx="34.5" cy="14" r="4.2" fill="#5eead4" stroke="#0d9488" stroke-width="1.6"/><path d="M32.8 14l1.2 1.2 2.2-2.4" fill="none" stroke="#0d9488" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+chat:`<svg viewBox="0 0 48 48">${sq('#2563eb')}<path d="M11 15.5a4.5 4.5 0 0 1 4.5-4.5h13a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H19l-5.5 4.5V28a4.5 4.5 0 0 1-2.5-4z" fill="#fff"/><path d="M35.5 19.5h.5a3.5 3.5 0 0 1 3.5 3.5v7a3.5 3.5 0 0 1-2 3.2V37l-4.5-3.5H25a3.5 3.5 0 0 1-3-1.6" fill="#93c5fd"/><circle cx="17" cy="19.5" r="1.7" fill="#2563eb"/><circle cx="22" cy="19.5" r="1.7" fill="#2563eb"/><circle cx="27" cy="19.5" r="1.7" fill="#2563eb"/></svg>`,
+mp:`<svg viewBox="0 0 48 48">${sq('#db2777')}<rect x="9.5" y="15" width="14" height="19" rx="2.5" fill="#fff" transform="rotate(-12 16.5 24.5)"/><path d="M14.4 20.6l2.6 3.6-2.6 3.6-2.6-3.6z" fill="#db2777" transform="rotate(-12 16.5 24.5)"/><path d="M27 34.5h12M33 13.5a3.6 3.6 0 0 1 2.4 6.3l3 9.7H27.6l3-9.7a3.6 3.6 0 0 1 2.4-6.3z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="10.5" r="2.6" fill="#fbcfe8"/></svg>`,
 settings:`<svg viewBox="0 0 48 48">${sq('#475569')}<circle cx="24" cy="24" r="10.5" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="4.1 4.15"/><circle cx="24" cy="24" r="8" fill="#fff"/><circle cx="24" cy="24" r="3.4" fill="#475569"/></svg>`,
 };
 const P=(d,extra='')=>`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 const G={
-min:P('<path d="M1 8h14"/>'),max:P('<rect x="1.5" y="1.5" width="13" height="13"/>'),res:P('<rect x="1.5" y="4.5" width="10" height="10"/><path d="M4.5 4.5v-3h10v10h-3"/>'),close:P('<path d="M1.5 1.5l13 13M14.5 1.5l-13 13"/>'),
+min:P('<path d="M1 8h14"/>'),star:P('<path d="M8 1.6l1.9 4 4.4.6-3.2 3 .8 4.4L8 11.5l-3.9 2.1.8-4.4-3.2-3 4.4-.6z"/>'),max:P('<rect x="1.5" y="1.5" width="13" height="13"/>'),res:P('<rect x="1.5" y="4.5" width="10" height="10"/><path d="M4.5 4.5v-3h10v10h-3"/>'),close:P('<path d="M1.5 1.5l13 13M14.5 1.5l-13 13"/>'),
 back:P('<path d="M14 8H2.5M7 3.5L2.5 8 7 12.5"/>'),fwd:P('<path d="M2 8h11.5M9 3.5L13.5 8 9 12.5"/>'),reload:P('<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.8V5h-3.2"/>'),home:P('<path d="M2 7.5L8 2.5l6 5M3.5 6.5V14h3.5v-4h2v4h3.5V6.5"/>'),
 ext:P('<path d="M9.5 2H14v4.5M14 2L7.5 8.5M12 9.5V14H2V4h4.5"/>'),search:P('<circle cx="6.5" cy="6.5" r="4.8"/><path d="M10 10l4.5 4.5"/>'),up:P('<path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/>'),
 chev:P('<path d="M4 10l4-4 4 4"/>'),down:P('<path d="M4 6l4 4 4-4"/>'),
@@ -656,8 +663,19 @@ const APPS={
  calc:{n:'Calculator',i:'calc',w:330,h:500,f:calcApp},
  settings:{n:'Settings',i:'settings',w:720,h:520,f:settingsApp,single:1},
  games:{n:'Game Library',i:'games',w:1040,h:700,f:gamesApp,single:1,c:'#176b9b'},
+ accounts:{n:'Nimbus Accounts',i:'accounts',w:820,h:600,f:socialApp('accounts'),single:1},
+ chat:{n:'Nimbus Chat',i:'chat',w:940,h:640,f:socialApp('chat'),single:1},
+ mp:{n:'Nimbus Multiplayer',i:'mp',w:1100,h:720,f:socialApp('multiplayer'),single:1},
 };
-const PINS=['games','browser','explorer','notepad','settings'];
+/* ---------- Nimbus social (accounts, reviews, chat, multiplayer): loaded only when used ---------- */
+let socialP=null;const BADGE={};
+function social(){return socialP||(socialP=import('/social/social.js?v=1').then(m=>m.init({esc,toast,openApp,I,G,W,setBadge,setUser})).catch(e=>{socialP=null;throw e}))}
+function socialApp(kind){return(body,win,arg)=>{body.innerHTML='<div style="display:grid;place-items:center;height:100%;color:var(--mu)">Loading…</div>';
+ social().then(S=>S[kind](body,win,arg)).catch(()=>{body.innerHTML=`<div style="display:grid;place-items:center;height:100%;text-align:center;padding:24px"><div><b>Couldn't load ${esc(win.A.n)}</b><p style="color:var(--mu)">Check your connection, then close and reopen it.</p></div></div>`})}}
+function setBadge(id,n){BADGE[id]=n;const b=tasks.querySelector(`.tk[data-id="${id}"] .bd`);if(b){b.textContent=n>99?'99+':n;b.hidden=!n}else renderBar()}
+function setUser(u){const av=$('.st-av');av.innerHTML=u?u.avatar:G.logo;av.classList.toggle('usr',!!u);av.title=u?'Nimbus Accounts':'';USER=u;if(!$('#start').hidden)renderStart()}
+let USER=null;
+const PINS=['games','browser','explorer','chat','mp','settings'];
 
 /* ---------- file storage (IndexedDB) ---------- */
 const FS=(()=>{let dbp;
@@ -706,7 +724,7 @@ function openApp(id,arg){
  const A=APPS[id];if(!A)return;
  if(A.single){const e=W.find(w=>w.id==id);if(e){restore(e);e.arg&&e.arg(arg);return e}}
  const el=document.createElement('div');el.className='win new';
- el.innerHTML=`<div class="tb"><span class="ti">${I[A.i]}</span><span class="tt">${esc(A.n)}</span><button class="mn" aria-label="Minimize" title="Minimize">${G.min}</button><button class="mx" aria-label="Maximize" title="Maximize">${G.max}</button><button class="x" aria-label="Close" title="Close">${G.close}</button></div><div class="wb"></div><div class="rs"></div>`;
+ el.innerHTML=`<div class="tb"><span class="ti">${I[A.i]}</span><span class="tt">${esc(A.n)}</span>${A.hide?'':`<button class="rv" aria-label="Reviews" title="Ratings and reviews">${G.star}</button>`}<button class="mn" aria-label="Minimize" title="Minimize">${G.min}</button><button class="mx" aria-label="Maximize" title="Maximize">${G.max}</button><button class="x" aria-label="Close" title="Close">${G.close}</button></div><div class="wb"></div><div class="rs"></div>`;
  const vw=wins.clientWidth,vh=wins.clientHeight,n=W.length%7;
  const w=Math.min(A.w,vw-16),h=Math.min(A.h,vh-16);
  const x=Math.max(0,Math.min(vw-w,(vw-w)/2-90+n*28)),y=Math.max(0,Math.min(vh-h,(vh-h)/2-60+n*26));
@@ -728,6 +746,7 @@ function wireWin(win){
  el.querySelector('.mn').onclick=()=>minimize(win);
  el.querySelector('.mx').onclick=()=>setMax(win,!win.max);
  el.querySelector('.x').onclick=()=>closeWin(win);
+ const rv=el.querySelector('.rv');if(rv)rv.onclick=()=>social().then(S=>S.reviews(win)).catch(()=>toast('Reviews',"Couldn't load reviews. Check your connection.",I.accounts));
  tb.addEventListener('dblclick',e=>{if(!e.target.closest('button'))setMax(win,!win.max)});
  tb.addEventListener('pointerdown',e=>{
   if(e.target.closest('button')||e.button!==0)return;
@@ -804,7 +823,7 @@ const tasks=$('#tasks');
 function renderBar(){
  const ids=[...PINS];W.forEach(w=>{if(!ids.includes(w.id))ids.push(w.id)});
  tasks.innerHTML=ids.map(id=>{const run=W.some(w=>w.id==id),on=active&&active.id==id&&!active.min,nw=!tkSeen.has(id);
-  return`<button class="tk${run?' run':''}${on?' on':''}${nw?' pop':''}" data-id="${id}" title="${esc(APPS[id].n)}" aria-label="${esc(APPS[id].n)}">${I[APPS[id].i]}</button>`}).join('');
+  return`<button class="tk${run?' run':''}${on?' on':''}${nw?' pop':''}" data-id="${id}" title="${esc(APPS[id].n)}" aria-label="${esc(APPS[id].n)}${BADGE[id]?`, ${BADGE[id]} unread`:''}">${I[APPS[id].i]}<i class="bd"${BADGE[id]?'':' hidden'}>${BADGE[id]>99?'99+':BADGE[id]||''}</i></button>`}).join('');
  tkSeen=new Set(ids);
 }
 tasks.addEventListener('click',e=>{
@@ -844,14 +863,14 @@ document.addEventListener('pointerdown',e=>{
 });
 
 /* launcher (start) */
-const START_PINS=['games','browser','explorer','notepad','calc','settings'];
+const START_PINS=['games','browser','chat','mp','explorer','notepad','calc','accounts','settings'];
 function li(id){return`<button class="li" data-open="${id}">${I[APPS[id].i]}<span>${esc(APPS[id].n)}</span></button>`}
 $('#start .st-pins').innerHTML=START_PINS.map((id,k)=>`<button class="st-app" data-open="${id}" style="--i:${k}">${I[APPS[id].i]}<span>${esc(APPS[id].n)}</span></button>`).join('')+
- `<button class="st-app" data-open="explorer" data-arg="documents" style="--i:6">${I.folder}<span>Documents</span></button><button class="st-app" data-open="explorer" data-arg="pc" style="--i:7">${I.pc}<span>This PC</span></button>`;
+ `<button class="st-app" data-open="explorer" data-arg="documents" style="--i:9">${I.folder}<span>Documents</span></button><button class="st-app" data-open="explorer" data-arg="pc" style="--i:10">${I.pc}<span>This PC</span></button>`;
 $('#start .r4').innerHTML=G.gear;$('#start .r5').innerHTML=G.power;
 const greet=()=>{const h=new Date().getHours();return h<5?'Late night session':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 function renderStart(){
- $('#start .st-greet').textContent=greet();
+ $('#start .st-greet').textContent=USER?`${greet()}, ${USER.name}`:greet();
  const rec=recentGames().slice(0,8),box=$('#start .st-games');
  $('#start .st-gh').textContent=rec.length?'Jump back in':'Try something new';
  const fill=list=>{box.innerHTML=list.length?list.map((g,k)=>`<button class="st-g" data-play="${esc(g.url)}" title="${esc(g.name)}" style="--i:${k+8}">${gameArt(g)}<span>${esc(g.name)}</span></button>`).join(''):'<p class="st-empty">Open the Game Library to find something to play.</p>'};
@@ -975,6 +994,9 @@ const DESK=[
  {n:'Recycle Bin',i:'bin',o:()=>openApp('explorer','bin')},
  {n:'Browser',i:'browser',o:()=>openApp('browser')},
  {n:'Downloads',i:'downloads',o:()=>openApp('explorer','downloads')},
+ {n:'Nimbus Chat',i:'chat',o:()=>openApp('chat')},
+ {n:'Nimbus Multiplayer',i:'mp',o:()=>openApp('mp')},
+ {n:'Nimbus Accounts',i:'accounts',o:()=>openApp('accounts')},
  {n:'Notepad',i:'notepad',o:()=>openApp('notepad')},
  {n:'Calculator',i:'calc',o:()=>openApp('calc')},
  {n:'Settings',i:'settings',o:()=>openApp('settings')},
@@ -1505,6 +1527,8 @@ function boot(d){
  FS.kget('wall').then(bl=>{if(bl){customURL=URL.createObjectURL(bl);apply()}}).catch(()=>{});
  if(cfg.lock&&!(d&&d.unlocked))showLock();
  (d&&d.open||[]).forEach(id=>APPS[id]&&openApp(id));
+ // Signed in before: reconnect now so chat notifications and the unread badge work without opening an app.
+ try{if(localStorage.getItem('nimbus.social.user'))setTimeout(()=>social().catch(()=>{}),800)}catch(e){}
  if(!get('seen')){put('seen','1');setTimeout(()=>toast('Welcome to Nimbus OS','Open the Game Library from the dock, or search for a game, app or website in the search box.',I.games),cfg.lock?1500:600)}
 }
 const hot=window.claude&&window.claude.hot;

@@ -16,8 +16,13 @@ Static files never reach the worker or Render: `dist/_routes.json` sends them st
 browser ──► Cloudflare Pages ──┬─ /, /ntp/*, icons, /arcade/*, /seraph/*, /scramjet/*, /controller/*, /libcurl/*, /sw.js ─► CDN (static)
                                └─ everything else ─► _worker.js ─┬─ /p/*, /nimbus-proxy/*, /wisp/ ─► Render (server.js)
                                                                  ├─ any path requested by a proxied page (Referer under /p/) ─► Render
+                                                                 ├─ /api/social/* ─► Worker nimbus-social (service binding SOCIAL)
                                                                  └─ anything else ─► static 404 (no Render wake-up)
 ```
+
+Accounts, reviews, Nimbus Chat and Nimbus Multiplayer run on their own Worker (`social/`, with D1 and Durable
+Objects), not on Render. See [SOCIAL.md](SOCIAL.md) for setup. The `SOCIAL` binding in `wrangler.toml` stays
+commented out until that Worker is deployed, because Pages won't deploy with a binding to a missing Worker.
 
 ## Settings for the Cloudflare Pages project
 

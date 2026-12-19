@@ -9,6 +9,7 @@
  *   /index.html                      <- index.html (Nimbus Math home page)
  *   /desktop                         <- desktop.html (Nimbus OS desktop, opened by typing "redirect")
  *   /ntp/...                         <- public/ntp/ (Nimbus Math, loaded by the New Tab page)
+ *   /social/...                      <- public/social/ (Nimbus Accounts, Chat, Multiplayer; loaded on demand)
  *   /favicon.ico, /favicon.svg, /apple-touch-icon.png, /icon-*.png, /site.webmanifest  <- public/
  *   /arcade/catalog.json             <- public/arcade/catalog.json (minus excluded titles)
  *   /arcade/truffled/...             <- Nimbus-Truffled-Games/public/arcade/truffled/
@@ -208,6 +209,7 @@ copyFile(path.join(ROOT, 'index.html'), path.join(OUT, 'index.html'));
 copyFile(path.join(ROOT, 'desktop.html'), path.join(OUT, 'desktop.html'));
 // New Tab page: Nimbus Math module, site icons and the web app manifest.
 copyTree(path.join(ROOT, 'public/ntp'), '/ntp/');
+copyTree(path.join(ROOT, 'public/social'), '/social/');
 const ROOT_FILES = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'math-icon.ico', 'math-icon.svg', 'math-icon-180.png', 'math-icon-192.png', 'math-icon-512.png', 'site.webmanifest'];
 for (const f of ROOT_FILES) {
   if (!fs.existsSync(path.join(ROOT, 'public', f))) fail(`public/${f} is missing (regenerate icons with: node scripts/build-icons.mjs)`);
@@ -278,7 +280,7 @@ if (typeFixes.length) {
 fs.writeFileSync(path.join(OUT, '_routes.json'), JSON.stringify({
   version: 1,
   include: ['/*'],
-  exclude: ['/', '/index.html', '/desktop', '/desktop.html', '/arcade/*', '/truffled/*', '/covers/*', '/scramjet/*', '/controller/*', '/libcurl/*', '/seraph/*', '/ntp/*',
+  exclude: ['/', '/index.html', '/desktop', '/desktop.html', '/arcade/*', '/truffled/*', '/covers/*', '/scramjet/*', '/controller/*', '/libcurl/*', '/seraph/*', '/ntp/*', '/social/*',
     '/sw.js', '/404.html', ...ROOT_FILES.map(f => '/' + f)],
 }, null, 2));
 fileCount += 5;

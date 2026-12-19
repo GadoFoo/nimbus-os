@@ -23,6 +23,10 @@
 /ntp/*
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
 
+# Nimbus Accounts, Chat and Multiplayer (only downloaded when someone opens them).
+/social/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
 # Site icons and manifest: refreshed daily.
 /favicon.ico
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
