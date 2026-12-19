@@ -31,6 +31,10 @@
  * Worker, "nimbus-social" (social/ in this repository), reached through the service binding SOCIAL
  * (wrangler.toml [[services]]). The request is handed over unchanged, WebSocket upgrades included, so
  * cookies stay first-party. See SOCIAL.md.
+ *
+ * The Nimbus Movies API (/api/movies/*) is another Worker, "nimbus-movies" (movies/ in this repository),
+ * reached through the service binding MOVIES. It holds the movie-data API key; the browser never sees it.
+ * See MOVIES.md.
  */
 const DEFAULT_BACKEND = 'https://nimbus-os-lwoz.onrender.com';
 
@@ -98,11 +102,20 @@ async function social(request, env) {
     { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
+async function movies(request, env) {
+  if (env.MOVIES && typeof env.MOVIES.fetch === 'function') {
+    try { return await env.MOVIES.fetch(request); } catch (e) { /* Worker missing or failing: answer like it isn't set up */ }
+  }
+  return new Response(JSON.stringify({ success: false, error: { code: 'service_unavailable', message: 'Nimbus Movies isn’t set up on this server yet.' } }),
+    { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
     // Pages shown through the classic proxy share this origin; their requests never reach the social API.
     if (url.pathname.startsWith('/api/social/') && !fromProxiedPage(request, url)) return social(request, env);
+    if ((url.pathname === '/api/movies' || url.pathname.startsWith('/api/movies/')) && !fromProxiedPage(request, url)) return movies(request, env);
     if (BACKEND.test(url.pathname) || fromProxiedPage(request, url)) return forward(request, env);
     // Anything else is a static file. A game page that asks for a file of its original website
     // (say /js/main.js) gets Cloudflare's 404 at once instead of waiting for Render to wake up:

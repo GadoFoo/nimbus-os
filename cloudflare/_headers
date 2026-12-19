@@ -27,6 +27,13 @@
 /social/*
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
 
+# Nimbus Movies app (only downloaded when someone opens it) and the Nimbus Movies API docs/status pages.
+/movies/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+/movies-api/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Referrer-Policy: no-referrer
+
 # Site icons and manifest: refreshed daily.
 /favicon.ico
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
