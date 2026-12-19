@@ -62,10 +62,12 @@ export function init(host) {
     list: '<svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
     info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-    play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>',
+    tv: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
     ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   };
   const TYPE = { free: 'Free', free_with_ads: 'Free with ads', subscription: 'Subscription', rent: 'Rent', buy: 'Buy' };
+  const regionName = r => { try { return new Intl.DisplayNames(undefined, { type: 'region' }).of(r) || r; } catch { return r; } };
+  const fmtDate = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return d; } };
 
   function card(m) {
     const img = safeImg(m.poster_thumb);
@@ -203,12 +205,12 @@ export function init(host) {
 
     /* ----- About and credits ----- */
     function about() {
-      main.innerHTML = `<header class="mv-head"><h1>About Nimbus Movies</h1><p>Movie information, trailers and where to watch, from the Nimbus Movies API.</p></header>
+      main.innerHTML = `<header class="mv-head"><h1>About Nimbus Movies</h1><p>Discover movies and find out where to watch them, from the Nimbus Movies API.</p></header>
         <div class="mv-about">
           <div class="mv-credit-box"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="${TMDB_LOGO}" alt="TMDB" height="14"></a><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
           <div class="mv-credit-box"><p>Where-to-watch data provided by <a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>.</p></div>
-          <div class="mv-credit-box"><p>Free public-domain and Creative Commons films from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive</a>.</p></div>
-          <p class="mv-dim">Nimbus Movies shows where a film is offered; it doesn’t host films. Services marked “Watch here” are free films that play inside Nimbus OS. Your watchlist stays in this browser.</p>
+          <div class="mv-credit-box"><p>Free public-domain and Creative Commons films listed from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive</a>.</p></div>
+          <p class="mv-dim">Nimbus Movies tells you where a film is offered; it doesn’t host or play films. <b>Watch</b> opens the service’s official site: the film’s own page when we know it, otherwise the service’s search for the title or its home page. Your watchlist stays in this browser.</p>
           <p><a href="/movies-api/" target="_blank" rel="noopener">API documentation</a> · <a href="/movies-api/status" target="_blank" rel="noopener">API status</a></p>
         </div>`;
     }
@@ -226,8 +228,7 @@ export function init(host) {
     function renderMovie(m) {
       const bd = safeImg(m.backdrop), poster = safeImg(m.poster);
       const facts = [year(m), m.content_rating ? `<span class="mv-cert" title="Rating in ${esc(m.content_rating_region || '')}">${esc(m.content_rating)}</span>` : '', hm(m.runtime), m.language ? esc(m.language.toUpperCase()) : ''].filter(Boolean);
-      const trailer = (m.trailers || [])[0];
-      const src = m.sources || [];
+      const regions = m.streaming?.regions_with_providers || [];
       main.innerHTML = `<div class="mv-detail">
         <div class="mv-bd" ${bd ? `style="background-image:url('${bd}')"` : ''}></div>
         <button class="mv-back" data-back>${ICON.back}Back</button>
@@ -236,21 +237,24 @@ export function init(host) {
           <div class="mv-hi">
             <h1>${esc(m.title)}</h1>
             ${m.original_title && m.original_title !== m.title ? `<p class="mv-dim">${esc(m.original_title)}</p>` : ''}
-            <p class="mv-facts">${facts.join('<i>·</i>')}${stars(m.rating) ? `<i>·</i>${stars(m.rating)}` : ''}</p>
+            <p class="mv-facts">${m.release_date ? `<span title="Release date">${esc(fmtDate(m.release_date))}</span>` : facts.shift() || ''}${facts.slice(m.release_date ? 1 : 0).map(f => `<i>·</i>${f}`).join('')}${stars(m.rating) ? `<i>·</i>${stars(m.rating)}` : ''}</p>
             ${m.genres?.length ? `<p class="mv-tags">${m.genres.map(g => `<span>${esc(g)}</span>`).join('')}</p>` : ''}
             ${m.tagline ? `<p class="mv-tagline">${esc(m.tagline)}</p>` : ''}
             <p class="mv-desc">${esc(m.description || 'No description yet.')}</p>
             ${m.director ? `<p class="mv-dir"><span>Directed by</span> ${esc((m.directors || []).map(d => d.name).join(', ') || m.director)}</p>` : ''}
             <div class="mv-acts">
-              ${trailer ? `<button class="mv-btn" data-trailer>${ICON.play}Watch trailer</button>` : ''}
+              <button class="mv-btn" data-jump>${ICON.tv}Where to watch</button>
               <button class="mv-btn ghost" data-wl="${esc(m.id)}"></button>
             </div>
           </div>
         </div>
-        <div class="mv-player" hidden></div>
-        <section class="mv-sec"><h2>Where to watch <span class="mv-dim">in ${esc(m.streaming?.region || '')}</span></h2>
-          ${src.length ? `<div class="mv-src">${src.map(sourceRow).join('')}</div>` : `<p class="mv-dim">No service we know of offers this movie in your region right now.${m.streaming?.regions_with_providers?.length ? ` It’s available in ${m.streaming.regions_with_providers.length} other countr${m.streaming.regions_with_providers.length === 1 ? 'y' : 'ies'}.` : ''}</p>`}
-          <p class="mv-note">Availability from JustWatch. Nimbus Movies doesn’t host films; services open in a new tab.</p>
+        <section class="mv-sec mv-where" id="mv-where-${esc(m.id)}">
+          <div class="mv-wh">
+            <h2>Where to watch</h2>
+            ${regions.length > 1 || (regions.length && !regions.includes(m.streaming.region)) ? `<label class="mv-reg">Country <select class="mv-sel" data-region>${[...new Set([m.streaming.region, ...regions])].map(r => `<option value="${esc(r)}"${r === m.streaming.region ? ' selected' : ''}>${esc(regionName(r))}</option>`).join('')}</select></label>` : ''}
+          </div>
+          <div class="mv-wbody"></div>
+          <p class="mv-note">Availability from JustWatch. Watch opens the service’s official site in a new tab. Nimbus Movies doesn’t host or play films.</p>
         </section>
         ${m.cast?.length ? `<section class="mv-sec"><h2>Cast</h2><div class="mv-cast">${m.cast.slice(0, 16).map(c => { const p = safeImg(c.photo);
           return `<div class="mv-person"><span class="mv-ph">${p ? `<img src="${p}" alt="" loading="lazy" decoding="async">` : `<span>${esc(c.name.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span>`}</span><b>${esc(c.name)}</b><small>${esc(c.character || '')}</small></div>`; }).join('')}</div></section>` : ''}
@@ -259,27 +263,47 @@ export function init(host) {
       const wlBtn = main.querySelector('[data-wl]');
       paintWl(wlBtn);
       wlBtn.addEventListener('click', () => { wl.toggle(m); });
-      main.querySelector('[data-trailer]')?.addEventListener('click', () => play(`${trailer.embed_url}?autoplay=1&rel=0`, `${m.title}: ${trailer.name}`, 'youtube'));
-      main.querySelectorAll('[data-embed]').forEach(b => b.addEventListener('click', () => play(b.dataset.embed, m.title, 'archive')));
+      const where = main.querySelector('.mv-where');
+      main.querySelector('[data-jump]').addEventListener('click', () => where.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      renderWhere(where.querySelector('.mv-wbody'), m.sources || [], m.streaming?.region, regions);
+      main.querySelector('[data-region]')?.addEventListener('change', e => {
+        const body = where.querySelector('.mv-wbody'), reg = e.target.value;
+        body.innerHTML = '<p class="mv-dim">Loading…</p>';
+        api(`/${m.id}/sources?region=${encodeURIComponent(reg)}`).then(b => { if (body.isConnected) renderWhere(body, b.data.sources, reg, regions); })
+          .catch(err => { if (body.isConnected) body.innerHTML = errorBox(err); });
+      });
       win?.title?.(`${m.title} · Nimbus Movies`);
     }
+
+    // Where to watch: filter by how it's offered, one row per service, Watch button to its official site.
+    const GROUPS = { all: () => true, stream: s => s.offers.some(o => ['free', 'free_with_ads', 'subscription'].includes(o)), rent: s => s.offers.includes('rent'), buy: s => s.offers.includes('buy') };
+    function renderWhere(body, sources, region, regions) {
+      if (!sources.length) {
+        const others = (regions || []).filter(r => r !== region).length;
+        body.innerHTML = `<div class="mv-none"><b>Not available to stream, rent or buy in ${esc(regionName(region))} right now.</b>${others ? `<p>It’s offered in ${others} other countr${others === 1 ? 'y' : 'ies'}; choose one above to see where.</p>` : '<p>No service we know of offers it yet.</p>'}</div>`;
+        return;
+      }
+      const counts = Object.fromEntries(Object.entries(GROUPS).map(([k, f]) => [k, sources.filter(f).length]));
+      let group = 'all', expanded = false;
+      const draw = () => {
+        const list = sources.filter(GROUPS[group]), shown = expanded ? list : list.slice(0, 8);
+        body.innerHTML = `<div class="mv-tabs" role="tablist">${[['all', 'All'], ['stream', 'Stream'], ['rent', 'Rent'], ['buy', 'Buy']].filter(([k]) => k === 'all' || counts[k])
+          .map(([k, t]) => `<button role="tab" aria-selected="${k === group}" class="${k === group ? 'on' : ''}" data-g="${k}">${t} <span>${counts[k]}</span></button>`).join('')}</div>
+          <div class="mv-src">${shown.map(sourceRow).join('')}</div>
+          ${list.length > shown.length ? `<button class="mv-btn ghost sm mv-showall" data-all>Show all ${list.length} services</button>` : ''}`;
+        body.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { group = b.dataset.g; expanded = false; draw(); }));
+        body.querySelector('[data-all]')?.addEventListener('click', () => { expanded = true; draw(); });
+      };
+      draw();
+    }
     function sourceRow(s) {
-      const logo = safeImg(s.logo), link = safeUrl(s.playback_url) || safeUrl(s.watch_page_url), embed = s.embeddable && safeUrl(s.embed_url);
+      const logo = safeImg(s.logo), url = safeUrl(s.url);
+      const hint = s.url_type === 'title' ? 'Opens the film’s page' : s.url_type === 'search' ? `Opens ${s.provider} search` : `Opens ${s.provider}`;
       return `<div class="mv-s">
         <span class="mv-sl">${logo ? `<img src="${logo}" alt="" loading="lazy">` : esc((s.provider || '?')[0])}</span>
-        <span class="mv-sn"><b>${esc(s.provider)}</b><small>${esc(TYPE[s.type] || s.type || '')}${s.quality ? ' · ' + esc(s.quality) : ''}${s.license ? ' · public domain / CC' : ''}</small></span>
-        ${embed ? `<button class="mv-btn sm" data-embed="${esc(embed)}">${ICON.play}Watch here</button>` : ''}
-        ${link ? `<a class="mv-btn sm ghost" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${s.playback_url ? 'Open' : 'See options'}${ICON.ext}</a>` : ''}
+        <span class="mv-sn"><b>${esc(s.provider)}</b><span class="mv-offers">${(s.offers || []).map(o => `<em data-o="${esc(o)}">${esc(TYPE[o] || o)}</em>`).join('')}${s.license ? '<em>Public domain / CC</em>' : ''}</span></span>
+        ${url ? `<a class="mv-btn sm mv-watch" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(hint)}">Watch${ICON.ext}</a>` : `<span class="mv-noact" title="We don’t have an official web address for this service">In the ${esc(s.provider)} app</span>`}
       </div>`;
-    }
-    function play(src, title, kind) {
-      const box = main.querySelector('.mv-player');
-      const ok = kind === 'youtube' ? /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?/.test(src) : /^https:\/\/archive\.org\/embed\/[\w.-]+$/.test(src);
-      if (!box || !ok) return;
-      box.hidden = false;
-      box.innerHTML = `<div class="mv-ph16"><iframe src="${esc(src)}" title="${esc(title)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></div><button class="mv-btn ghost sm" data-close>Close player</button>`;
-      box.querySelector('[data-close]').addEventListener('click', () => { box.hidden = true; box.innerHTML = ''; });
-      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function paintWl(b) {
       if (!b) return;
@@ -399,9 +423,6 @@ function injectCSS() {
 .mv-desc{margin:8px 0;max-width:68ch;color:#d5d9e6}
 .mv-dir{margin:10px 0}.mv-dir span{color:var(--mu)}
 .mv-acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}
-.mv-player{margin:22px 0 0}
-.mv-ph16{position:relative;aspect-ratio:16/9;max-height:62vh;border-radius:12px;overflow:hidden;background:#000;margin:0 0 10px}
-.mv-ph16 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .mv-sec{margin:28px 0 0}.mv-sec h2{margin:0 0 12px;font-size:17px;font-weight:600}.mv-sec h2 .mv-dim{font-weight:400;font-size:14px}
 .mv-src{display:grid;gap:8px}
 .mv-s{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--mvl);border-radius:12px;background:var(--mvs)}
@@ -409,6 +430,22 @@ function injectCSS() {
 .mv-sl img{width:100%;height:100%;object-fit:cover}
 .mv-sn{flex:1;min-width:0;display:flex;flex-direction:column}.mv-sn small{color:var(--mu)}
 .mv-note{margin:10px 0 0;color:var(--dim);font-size:12.5px}
+.mv-wh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}.mv-wh h2{margin:0}
+.mv-reg{margin-left:auto;color:var(--mu);font-size:13px}
+.mv-where{scroll-margin-top:12px}
+.mv-tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.mv-tabs button{height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:15px;background:none;color:var(--tx);font:inherit;font-size:13px;cursor:pointer}
+.mv-tabs button span{color:var(--dim);margin-left:2px}
+.mv-tabs button:hover{background:var(--hov)}
+.mv-tabs button.on{background:var(--tx);border-color:var(--tx);color:#11131d}.mv-tabs button.on span{color:#55596b}
+.mv-offers{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.mv-offers em{padding:0 7px;border-radius:5px;background:var(--hov);color:var(--mu);font:500 11.5px/19px var(--f);font-style:normal}
+.mv-offers em[data-o=free],.mv-offers em[data-o=free_with_ads]{background:rgba(52,211,153,.14);color:#6ee7b7}
+.mv-offers em[data-o=subscription]{background:rgba(96,165,250,.14);color:#93c5fd}
+.mv-watch{min-width:92px}
+.mv-noact{color:var(--dim);font-size:12.5px;white-space:nowrap}
+.mv-showall{margin-top:10px}
+.mv-none{padding:16px 18px;border:1px dashed var(--line2);border-radius:12px}.mv-none p{margin:4px 0 0;color:var(--mu)}
 .mv-cast{display:grid;grid-auto-flow:column;grid-auto-columns:104px;gap:14px;overflow-x:auto;padding:0 0 8px;scrollbar-width:thin}
 .mv-person{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:13px}
 .mv-ph{display:grid;place-items:center;width:84px;height:84px;margin:0 0 6px;border-radius:50%;overflow:hidden;background:var(--mvs2);color:var(--mu);font-weight:700}

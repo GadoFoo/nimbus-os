@@ -66,7 +66,7 @@
       <tr><td><code>director</code>, <code>directors</code>, <code>cast</code>, <code>crew</code></td><td></td><td>details · first 30 cast members</td></tr>
       <tr><td><code>tagline</code>, <code>status</code>, <code>budget</code>, <code>revenue</code>, <code>homepage</code>, <code>imdb_id</code></td><td></td><td>details</td></tr>
       <tr><td><code>images</code></td><td>{ posters, backdrops, logos }</td><td>details · same as <a href="#images">/images</a></td></tr>
-      <tr><td><code>trailers</code></td><td>array</td><td>details · official YouTube trailers with an <code>embed_url</code></td></tr>
+      <tr><td><code>trailers</code></td><td>array</td><td>details · official YouTube trailers (name, <code>url</code> on YouTube)</td></tr>
       <tr><td><code>streaming</code>, <code>sources</code></td><td></td><td>details · same as <a href="#sources">/sources</a> for your region</td></tr>
     </table>
 
@@ -121,7 +121,7 @@
             "content_rating": "R", "content_rating_region": "US", "director": "David Fincher",
             "cast": [ { "id": 819, "name": "Edward Norton", "character": "Narrator", "photo": "https://image.tmdb.org/t/p/w185/….jpg" }, … ],
             "language": "en", "popularity": 61.4, "rating": { "average": 8.4, "count": 30000 },
-            "poster": "…", "backdrop": "…", "trailers": [ { "name": "Official Trailer", "embed_url": "https://www.youtube-nocookie.com/embed/…" } ],
+            "poster": "…", "backdrop": "…", "trailers": [ { "name": "Official Trailer", "url": "https://www.youtube.com/watch?v=…" } ],
             "streaming": { "region": "US", "available": true, "regions_with_providers": ["AU", "GB", "US", …] },
             "sources": [ … see /sources … ] } }</pre></div></section>
 
@@ -132,25 +132,26 @@
       <p><code>directors</code>, the first 30 <code>cast</code> members with their character, and key <code>crew</code> (director, writers, producers, composer, cinematographer, editor).</p></div></section>
 
     <section class="ep" id="sources"><header><span class="get">GET</span><code>/api/movies/{id}/sources</code><span class="ttl">cached 12 h</span></header><div>
-      <p>Where the movie can be watched legally, for one <code>region</code>. If there is nowhere, <code>sources</code> is an empty array.</p>
-      <div class="note">Sources come from two places only. <b>JustWatch</b> (through TMDB) lists the services that carry a film in a country; it doesn't publish direct links, so <code>playback_url</code> is <code>null</code> and <code>watch_page_url</code> opens a page linking to each service. The <b>Internet Archive</b> is used for older films whose uploaders marked them public domain or Creative Commons; those have a real <code>playback_url</code> and an <code>embed_url</code>. No other sites are searched, and no link is ever made up.</div>
+      <p>Where the movie can be watched legally in one <code>region</code>: one entry per service, with every way it offers the film and an official web address. If there is nowhere, <code>sources</code> is an empty array. Nimbus Movies doesn't host or play films.</p>
+      <div class="note">Availability comes from two places only. <b>JustWatch</b> (through TMDB) lists the services that carry a film in a country and how (subscription, free, rent, buy). JustWatch doesn't publish links to the film's page on each service, so <code>url</code> is the service's own search for the title where it has a public search page (<code>url_type: "search"</code>), otherwise its official home page (<code>"homepage"</code>). For a service we have no official address for, <code>url</code> is <code>null</code>. The <b>Internet Archive</b> is listed for older films whose uploaders marked them public domain or Creative Commons; <code>url</code> is the film's own page (<code>"title"</code>). No other sites are searched, and no availability or link is made up.</div>
       <table><tr><th>Field</th><th></th></tr>
-        <tr><td><code>provider</code>, <code>provider_id</code>, <code>logo</code></td><td>Who offers it</td></tr>
-        <tr><td><code>type</code></td><td><code>free</code>, <code>free_with_ads</code>, <code>subscription</code>, <code>rent</code> or <code>buy</code></td></tr>
-        <tr><td><code>playback_url</code></td><td>Direct page for the film, or <code>null</code> when the provider doesn't publish one</td></tr>
-        <tr><td><code>watch_page_url</code></td><td>Page with links to the services</td></tr>
-        <tr><td><code>embeddable</code>, <code>embed_url</code></td><td>Whether it can play inside Nimbus OS</td></tr>
-        <tr><td><code>quality</code></td><td>Video quality when the provider states it, otherwise <code>null</code></td></tr>
+        <tr><td><code>provider</code>, <code>provider_id</code>, <code>logo</code></td><td>The service, its id and its logo (92 px)</td></tr>
+        <tr><td><code>offers</code></td><td>Any of <code>free</code>, <code>free_with_ads</code>, <code>subscription</code>, <code>rent</code>, <code>buy</code>, best first</td></tr>
+        <tr><td><code>url</code>, <code>url_type</code></td><td>Official address to watch from (<code>title</code>, <code>search</code> or <code>homepage</code>), or <code>null</code></td></tr>
         <tr><td><code>availability</code>, <code>regions</code></td><td><code>available</code>; the countries it applies to (<code>null</code> = no known restriction)</td></tr>
-        <tr><td><code>license</code></td><td>Internet Archive only: the licence the film was published under</td></tr></table>
+        <tr><td><code>data_source</code>, <code>license</code></td><td><code>JustWatch</code> or <code>Internet Archive</code>; the licence for Internet Archive films</td></tr></table>
+      <p>The response also has <code>watch_page_url</code> (TMDB's where-to-watch page for the region) and <code>meta.regions_with_providers</code>, the countries where any service offers the film. Entries are ordered free first, then subscription, rent and buy, then by JustWatch's ranking.</p>
 <pre>GET /api/movies/550/sources?region=US
 
 { "success": true,
   "data": { "id": "550", "title": "Fight Club", "region": "US",
             "watch_page_url": "https://www.themoviedb.org/movie/550-fight-club/watch?locale=US",
-            "sources": [ { "provider": "Netflix", "type": "subscription", "playback_url": null, "embeddable": false,
-                           "watch_page_url": "https://www.themoviedb.org/movie/550-fight-club/watch?locale=US",
-                           "quality": null, "availability": "available", "regions": ["US"], "data_source": "JustWatch" } ] } }</pre></div></section>
+            "sources": [ { "provider": "Netflix", "provider_id": "justwatch:8", "logo": "https://image.tmdb.org/t/p/w92/….jpg",
+                           "offers": ["subscription"], "url": "https://www.netflix.com/search?q=Fight%20Club", "url_type": "search",
+                           "availability": "available", "regions": ["US"], "data_source": "JustWatch" },
+                         { "provider": "Amazon Video", "offers": ["rent", "buy"],
+                           "url": "https://www.primevideo.com/search/ref=atv_nb_sr?phrase=Fight%20Club", "url_type": "search", … } ] },
+  "meta": { "regions_with_providers": ["AU", "CA", "GB", "US", …], … } }</pre></div></section>
 
     <h2 id="health">Health</h2>
     <section class="ep"><header><span class="get">GET</span><code>/api/movies/health</code><span class="ttl">not cached</span></header><div>

@@ -81,7 +81,7 @@ async function movie(env, ctx, id) {
   return c;
 }
 async function sourcesFor(env, ctx, m, reg) {
-  const arch = await cached(env, ctx, { key: `archive:${m.id}`, kind: 'sources', ttl: 7 * 86400, provider: 'archive' }, () => archiveSources(env, m));
+  const arch = await cached(env, ctx, { key: `archive2:${m.id}`, kind: 'sources', ttl: 7 * 86400, provider: 'archive' }, () => archiveSources(env, m));
   return [...arch.value, ...justwatchSources(m, reg)];
 }
 // The full movie record, shaped for the region the visitor is in.
@@ -150,7 +150,8 @@ async function route(path, url, request, env, ctx) {
   const sources = await sourcesFor(env, ctx, mv, reg);
   if (m[2] === 'sources') {
     return { ttl: 12 * 3600, data: { id: mv.id, title: mv.title, region: reg, sources, watch_page_url: mv.watch_providers?.[reg]?.link || null },
-      meta: { ...meta, regions_with_providers: Object.keys(mv.watch_providers || {}).sort(), note: 'playback_url is null where the service doesn’t publish direct links; use watch_page_url.' } };
+      meta: { ...meta, regions_with_providers: Object.keys(mv.watch_providers || {}).sort(),
+        note: 'url opens the provider: the film’s own page (url_type "title"), the provider’s search for the title ("search") or its homepage ("homepage"). url is null when no official address is known.' } };
   }
   return { ttl: TTL.movie, data: present(mv, reg, sources), meta };
 }

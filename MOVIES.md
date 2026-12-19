@@ -38,9 +38,10 @@ Every response is `{ "success": true, "data": …, "meta": …, "attribution": �
 ## Data sources and their terms
 
 - **TMDB**: all metadata and images. Free for **non-commercial** use with attribution ([terms](https://www.themoviedb.org/api-terms-of-use)). If the site ever earns money (ads, paid features), TMDB requires a commercial agreement. TMDB data may be cached for at most 6 months: the Worker deletes copies older than 150 days every day.
-- **JustWatch** (through TMDB's watch-providers data): which services carry a film in each country. It must be credited to JustWatch. It contains **no direct playback links**, so those sources have `playback_url: null` and a `watch_page_url` (TMDB's where-to-watch page).
-- **Internet Archive**: films in its Feature Films collection whose uploader marked them public domain or Creative Commons, matched strictly by title and year (±1). These get a real `playback_url` and `embed_url`.
-- No other site is contacted. Nothing is scraped, and no playback link is invented.
+- **JustWatch** (through TMDB's watch-providers data): which services carry a film in each country, and how (subscription, free, rent, buy). It must be credited to JustWatch. It contains **no links to the film's page on each service**. So each service's `url` is an official address from the table in `movies/src/sources/index.js`: the service's own search for the title where it has a public search page (`url_type: "search"`), otherwise its home page (`"homepage"`). A service not in that table gets `url: null`, and the app shows no Watch button for it.
+- **Internet Archive**: films in its Feature Films collection whose uploader marked them public domain or Creative Commons, matched strictly by title and year (±1). Their `url` is the film's own archive.org page (`"title"`).
+- No other site is contacted. Nothing is scraped, and no availability or link is invented. Nimbus Movies has **no video player**: it never plays, embeds, uploads or hosts films. **Watch** opens the service's site in a new tab.
+- To add or fix a service's address, edit `PROVIDERS` in `movies/src/sources/index.js`. Only use a `search` template after checking that the service's search page really takes the title from the URL.
 - The required credits appear in every API response (`attribution`), on the docs page, at the bottom of each app page and in the app's About page.
 
 To add another metadata provider, write an adapter like `movies/src/providers/tmdb.js` (same methods and output shapes) and add it to `METADATA` in `movies/src/providers/index.js`.
@@ -53,7 +54,7 @@ To add another metadata provider, write an adapter like `movies/src/providers/tm
 - **CORS:** browsers may call the API only from the Nimbus domains (`cleverlearning-nimbusmath.org`, `cleverlearning-mathnimbus.org`, `*.nimbus-os.pages.dev`) and localhost. Any other site gets 403.
 - **Rate limits:** per IP, 120 requests a minute, and 30 searches a minute within that.
 - **Errors:** errors are generic and never include stack traces or provider responses. Details go to the Worker's logs.
-- **Output safety:** the app escapes all text, only shows images from `image.tmdb.org`, and only embeds `youtube-nocookie.com/embed/…` and `archive.org/embed/…` in sandboxed iframes.
+- **Output safety:** the app escapes all text, only shows images from `image.tmdb.org`, embeds nothing, and only links out over https, with `rel="noopener noreferrer"`.
 
 ## Setup (one time)
 
@@ -99,7 +100,7 @@ cd movies
 npm run migrate:local
 node test/mock-providers.mjs           # terminal 1: fake TMDB + Internet Archive on :8799
 npx wrangler@4 dev --port 8790         # terminal 2: needs movies/.dev.vars (below)
-node test/api.test.mjs                 # terminal 3: 61 end-to-end checks
+node test/api.test.mjs                 # terminal 3: 66 end-to-end checks
 ```
 `movies/.dev.vars` for the tests (git-ignored):
 ```

@@ -73,12 +73,12 @@ ok(r.s === 200 && d.id === '550' && d.title === 'Fight Club' && d.release_year =
 ok(d.director === 'David Fincher' && d.cast[0].name === 'Edward Norton' && d.cast[1].photo === null, 'director and cast');
 ok(d.content_rating === 'R' && d.content_rating_region === 'US', 'content rating for region', d.content_rating);
 ok(d.homepage === null, 'unsafe homepage link dropped');
-ok(d.trailers.length === 1 && d.trailers[0].embed_url === 'https://www.youtube-nocookie.com/embed/qtRKdVHc-cE', 'only valid YouTube trailers', d.trailers);
+ok(d.trailers.length === 1 && d.trailers[0].url === 'https://www.youtube.com/watch?v=qtRKdVHc-cE' && !('embed_url' in d.trailers[0]), 'only valid YouTube trailers, links only', d.trailers);
 ok(d.language === 'en' && d.rating.average === 7.3 && typeof d.popularity === 'number', 'language, rating, popularity');
 ok(d.streaming.available && d.streaming.region === 'US' && d.streaming.regions_with_providers.join() === 'GB,US', 'streaming summary', d.streaming);
 ok(!('watch_providers' in d) && !('genre_ids' in d), 'internal fields hidden');
 r = await get('/api/movies/550?region=GB');
-ok(r.b.data.content_rating === '18' && r.b.data.sources[0].provider === 'Amazon Video' && r.b.data.sources[0].type === 'buy', 'region GB');
+ok(r.b.data.content_rating === '18' && r.b.data.sources[0].provider === 'Amazon Video' && r.b.data.sources[0].offers.join() === 'buy', 'region GB');
 r = await get('/api/movies/550', { 'cf-ipcountry': 'GB' });
 ok(r.s === 200, 'country header accepted');
 r = await get('/api/movies/999999');
@@ -92,13 +92,18 @@ ok(r.s === 200 && r.b.data.cast.length === 2 && r.b.data.crew.length === 1 && r.
 // Sources: real data only
 r = await get('/api/movies/550/sources?region=US');
 let s = r.b.data.sources;
-ok(r.s === 200 && s.length === 2 && s[0].provider === 'Netflix' && s[0].type === 'subscription' && s[1].type === 'rent', 'JustWatch sources for US', s);
-ok(s.every(x => x.playback_url === null && x.embeddable === false && x.watch_page_url.startsWith('https://www.themoviedb.org/') && x.availability === 'available' && x.regions[0] === 'US' && 'quality' in x), 'no invented playback links');
+ok(r.s === 200 && s.map(x => x.provider).join() === 'Netflix,Amazon Video,Apple TV,Obscure Flix', 'one entry per provider, best offer first, then JustWatch order', s.map(x => x.provider));
+ok(s[0].offers.join() === 'subscription' && s[1].offers.join() === 'rent,buy' && s[3].offers.join() === 'buy', 'offers merged per provider', s.map(x => x.offers));
+ok(s[0].url === 'https://www.netflix.com/search?q=Fight%20Club' && s[0].url_type === 'search', 'Netflix: official search for the title', s[0]);
+ok(s[1].url === 'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=Fight%20Club' && s[2].url.startsWith('https://tv.apple.com/search?term='), 'Amazon and Apple official URLs');
+ok(s[3].url === null && s[3].url_type === null, 'unknown provider: no URL, no button');
+ok(s.every(x => !('playback_url' in x) && !('embed_url' in x) && !('embeddable' in x) && x.logo.startsWith('https://image.tmdb.org/') && x.availability === 'available' && x.regions[0] === 'US'), 'no playback or embed fields; logos present');
+ok(r.b.data.watch_page_url.startsWith('https://www.themoviedb.org/'), 'TMDB where-to-watch page in data');
 r = await get('/api/movies/550/sources?region=JP');
 ok(r.s === 200 && Array.isArray(r.b.data.sources) && r.b.data.sources.length === 0 && r.b.data.watch_page_url === null, 'no sources → empty array');
 r = await get('/api/movies/19/sources?region=JP');
 s = r.b.data.sources;
-ok(r.s === 200 && s.length === 1 && s[0].provider === 'Internet Archive' && s[0].embed_url === 'https://archive.org/embed/Metropolis1927' && s[0].embeddable && s[0].license.includes('publicdomain'), 'public-domain Archive source (strict title, licence required)', s);
+ok(r.s === 200 && s.length === 1 && s[0].provider === 'Internet Archive' && s[0].url === 'https://archive.org/details/Metropolis1927' && s[0].url_type === 'title' && s[0].offers.join() === 'free' && !('embed_url' in s[0]) && s[0].license.includes('publicdomain'), 'public-domain Archive source: its own page, no embed (strict title, licence required)', s);
 
 // CORS and methods
 r = await get('/api/movies/trending', { origin: 'https://evil.example' });

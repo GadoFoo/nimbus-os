@@ -92,11 +92,11 @@ export const tmdb = {
         backdrops: (d.images?.backdrops || []).slice(0, 20).map(i => image(i, 'w780', 'w1280')),
         logos: (d.images?.logos || []).slice(0, 5).map(i => image(i, 'w300', 'w500')),
       },
-      // Official trailers and clips on YouTube: those are published by the studios for embedding.
+      // Official trailers on YouTube (links only: Nimbus Movies has no player).
       trailers: (d.videos?.results || []).filter(v => v.site === 'YouTube' && /^[\w-]{11}$/.test(v.key) && ['Trailer', 'Teaser'].includes(v.type))
         .sort((a, b) => (b.official - a.official) || (a.type === 'Trailer' ? -1 : 1)).slice(0, 4)
         .map(v => ({ name: v.name, type: v.type, official: !!v.official, site: 'YouTube', key: v.key,
-          url: `https://www.youtube.com/watch?v=${v.key}`, embed_url: `https://www.youtube-nocookie.com/embed/${v.key}` })),
+          url: `https://www.youtube.com/watch?v=${v.key}` })),
       watch_providers: watch,
     };
   },

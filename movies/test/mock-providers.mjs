@@ -49,7 +49,8 @@ function tmdb(u, res, auth) {
       videos: { results: [{ site: 'YouTube', key: 'qtRKdVHc-cE', type: 'Trailer', name: 'Official Trailer', official: true }, { site: 'Vimeo', key: 'x', type: 'Trailer' }, { site: 'YouTube', key: 'bad key<script>', type: 'Trailer' }] },
       'watch/providers': { results: {
         US: { link: 'https://www.themoviedb.org/movie/550-fight-club/watch?locale=US', flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/nf.jpg', display_priority: 1 }],
-          rent: [{ provider_id: 2, provider_name: 'Apple TV', logo_path: '/atv.jpg', display_priority: 3 }] },
+          rent: [{ provider_id: 2, provider_name: 'Apple TV', logo_path: '/atv.jpg', display_priority: 3 }, { provider_id: 10, provider_name: 'Amazon Video', logo_path: '/az.jpg', display_priority: 2 }],
+          buy: [{ provider_id: 10, provider_name: 'Amazon Video', logo_path: '/az.jpg', display_priority: 2 }, { provider_id: 999, provider_name: 'Obscure Flix', logo_path: '/of.jpg', display_priority: 9 }] },
         GB: { link: 'https://www.themoviedb.org/movie/550-fight-club/watch?locale=GB', buy: [{ provider_id: 10, provider_name: 'Amazon Video', logo_path: '/az.jpg', display_priority: 2 }] },
       } },
     });
