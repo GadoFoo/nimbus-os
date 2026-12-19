@@ -122,7 +122,14 @@ export function init(host) {
     }
     function fillRow(el, path) {
       api(path).then(b => { if (!el.isConnected) return; el.innerHTML = b.data.length ? b.data.map(card).join('') : '<p class="mv-dim">Nothing here right now.</p>'; })
-        .catch(e => { if (e.name === 'AbortError' || !el.isConnected) return; el.innerHTML = errorBox(e, true); el.querySelector('[data-retry]')?.addEventListener('click', () => { el.innerHTML = skeleton(8); fillRow(el, path); }); });
+        .catch(e => {
+          if (e.name === 'AbortError' || !el.isConnected) return;
+          // Not set up: one notice for the whole page instead of one per row.
+          if (notSetUp(e)) { main.innerHTML = `<header class="mv-head"><h1>Movies</h1></header>${errorBox(e)}`; return; }
+          el.classList.add('mv-strip-err');
+          el.innerHTML = errorBox(e, true);
+          el.querySelector('[data-retry]')?.addEventListener('click', () => { el.classList.remove('mv-strip-err'); el.innerHTML = skeleton(8); fillRow(el, path); });
+        });
     }
 
     /* ----- Browse by genre ----- */
@@ -329,6 +336,7 @@ function injectCSS() {
 .mv-row{margin:0 0 22px}.mv-rh h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .mv-strip{display:grid;grid-auto-flow:column;grid-auto-columns:138px;gap:14px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity;scrollbar-width:thin}
 .mv-strip>*{scroll-snap-align:start}
+.mv-strip.mv-strip-err{display:block}
 .mv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:18px 14px}
 .mv-wide{grid-column:1/-1}
 .mv-card{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
