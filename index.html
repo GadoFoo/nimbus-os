@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nimbus OS</title>
-<link rel="icon" href="data:,">
+<title>New Tab</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0a0c13">
+<meta name="apple-mobile-web-app-title" content="New Tab">
+<script>
+/* New Tab gate: decide before the first paint whether to show the loading screen, the New Tab page or the desktop. */
+try{var nv=sessionStorage.getItem('ntp.view'),nr=sessionStorage.getItem('ntp.ready');document.documentElement.classList.add(nv==='os'?'ntp-skip':nr?'ntp-seen':'ntp-first')}catch(e){document.documentElement.classList.add('ntp-first')}
+</script>
 <meta name="claude:search" content="Nimbus OS is a lightweight web desktop with a glass gaming-launcher look that runs smoothly on phones, old PCs and Chromebooks. It has a game library with hundreds of browser games, a floating dock, a launcher with recently played games, draggable windows, a browser that searches Google and opens sites through its own proxy, File Explorer with downloads saved in the browser, Notepad, Calculator and custom wallpapers.">
 <style>
 :root{--acc:#7c5cff;--acc2:color-mix(in srgb,var(--acc) 45%,#22d3ee);--acl:color-mix(in srgb,var(--acc) 60%,#fff);--on-acc:#fff;--grad:linear-gradient(135deg,var(--acc),var(--acc2));
@@ -490,8 +499,371 @@ body:not(.noanim) #desk.wake :is(.di,#hub){animation:fiin .45s cubic-bezier(.2,.
 @keyframes wf{to{opacity:0}}
 body.noanim *{animation:none!important;transition:none!important}
 </style>
+<style id="ntp-css">
+/* ===== New Tab gate: loading screen + New Tab page in front of the desktop (see the script after #ntp) ===== */
+html.ntp-skip #ntp{display:none}
+/* While the gate is up, the desktop underneath is invisible and can't take focus. */
+html:not(.ntp-skip) #ntp:not([hidden]):not(.leaving)~:not(script){visibility:hidden}
+#ntp{--ntp-tx:#eceef6;--ntp-mu:#9aa2bb;--ntp-dim:#6b7290;--ntp-v:#8f7cff;--ntp-c:#3fd3f2;
+ position:fixed;inset:0;z-index:2147480000;overflow:hidden auto;color:var(--ntp-tx);font:15px/1.45 var(--f);
+ background:radial-gradient(1100px 680px at 12% -12%,rgba(124,92,255,.2),transparent 62%),radial-gradient(900px 620px at 108% 112%,rgba(34,211,238,.13),transparent 60%),radial-gradient(700px 500px at 50% 120%,rgba(124,92,255,.08),transparent 70%),#0a0c13;
+ transition:opacity .45s ease,transform .5s cubic-bezier(.4,0,.2,1)}
+#ntp::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.055) 1px,transparent 1.2px);background-size:28px 28px;-webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 38%,#000 15%,transparent 75%);mask-image:radial-gradient(ellipse 70% 60% at 50% 38%,#000 15%,transparent 75%)}
+#ntp::after{content:"";position:fixed;width:520px;height:520px;left:calc(50% - 260px);top:-200px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(143,124,255,.16),transparent 65%);filter:blur(20px);animation:ntpdrift 16s ease-in-out infinite alternate}
+@keyframes ntpdrift{to{transform:translate(120px,60px) scale(1.15)}}
+#ntp.leaving{opacity:0;transform:scale(1.03);pointer-events:none}
+#ntp button{-webkit-user-select:none;user-select:none}
+#ntp>section{position:relative;z-index:1;min-height:100%;display:flex;flex-direction:column}
+#ntp[data-state=load] #ntp-home,#ntp[data-state=home] #ntp-load{display:none}
+
+/* --- loading screen --- */
+#ntp-load{align-items:center;justify-content:center;padding:40px 22px;text-align:center}
+.nl-ring{position:relative;width:76px;height:76px;margin-bottom:26px}
+.nl-ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(143,124,255,0) 0deg,rgba(143,124,255,.95) 200deg,#3fd3f2 300deg,rgba(63,211,242,0) 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px));animation:ntpspin 1.1s linear infinite}
+.nl-ring::after{content:"";position:absolute;inset:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b3a8ff,#6b5cf0 60%,#2a9fd0);box-shadow:0 0 30px rgba(143,124,255,.6);animation:ntppulse 1.6s ease-in-out infinite}
+#ntp-load.done .nl-ring::before{animation-duration:2.4s;opacity:.4}
+#ntp-load.bad .nl-ring::before{animation:none;opacity:.25}
+#ntp-load.bad .nl-ring::after{animation:none;background:radial-gradient(circle at 35% 30%,#ffb0bd,#e0435f 70%);box-shadow:0 0 26px rgba(244,63,94,.45)}
+@keyframes ntpspin{to{transform:rotate(1turn)}}
+@keyframes ntppulse{50%{transform:scale(.82);opacity:.8}}
+.nl-title{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}
+.nl-sub{margin:8px 0 0;color:var(--ntp-mu);font-size:14.5px;min-height:21px}
+.nl-bar{width:min(340px,80vw);height:4px;margin:24px 0 22px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.nl-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--ntp-v),var(--ntp-c));transition:width .35s cubic-bezier(.2,.8,.2,1)}
+#ntp-load.bad .nl-bar i{background:linear-gradient(90deg,#f0647c,#f59e0b)}
+.nl-list{list-style:none;margin:0;padding:0;width:min(400px,100%);display:grid;gap:8px;text-align:left}
+.nl-list li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);animation:ntpup .4s cubic-bezier(.2,.8,.2,1) backwards}
+.nl-list li:nth-child(2){animation-delay:.06s}.nl-list li:nth-child(3){animation-delay:.12s}
+.nl-list b{font-weight:600;font-size:14px}
+.nl-list small{margin-left:auto;color:var(--ntp-mu);font-size:12.5px;text-align:right}
+.nl-ic{position:relative;flex:none;width:20px;height:20px;border-radius:50%}
+.nl-ic::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.14);border-top-color:var(--ntp-v);animation:ntpspin .8s linear infinite}
+[data-s=ok] .nl-ic,[data-s=warn] .nl-ic,[data-s=fail] .nl-ic{animation:ntppop .35s cubic-bezier(.2,1.4,.4,1)}
+[data-s=ok] .nl-ic{background:rgba(52,211,153,.16)}[data-s=warn] .nl-ic{background:rgba(245,158,11,.16)}[data-s=fail] .nl-ic{background:rgba(244,63,94,.16)}
+[data-s=ok] .nl-ic::before,[data-s=warn] .nl-ic::before,[data-s=fail] .nl-ic::before{animation:none;border:0;inset:0;background:no-repeat center/12px 12px}
+[data-s=ok] .nl-ic::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.2 4.7-5' fill='none' stroke='%2334d399' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+[data-s=warn] .nl-ic::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 3v3.6M6 8.8v.1' fill='none' stroke='%23f59e0b' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E")}
+[data-s=fail] .nl-ic::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 3.5l5 5M8.5 3.5l-5 5' fill='none' stroke='%23f43f5e' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
+@keyframes ntppop{from{transform:scale(.4)}}
+@keyframes ntpup{from{opacity:0;transform:translateY(8px)}}
+.nl-acts{display:flex;gap:10px;margin-top:22px;animation:ntpup .3s ease}
+.ntp-btn{height:40px;padding:0 20px;border-radius:12px;font-weight:600;font-size:14px;transition:filter .15s,background .15s,transform .1s}
+.ntp-btn:active{transform:scale(.97)}
+.ntp-btn.pri{background:linear-gradient(135deg,#8f7cff,#3fb9e8);color:#fff;box-shadow:0 8px 22px rgba(110,100,255,.3)}
+.ntp-btn.pri:hover{filter:brightness(1.08)}
+.ntp-btn.sec{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
+.ntp-btn.sec:hover{background:rgba(255,255,255,.12)}
+
+/* --- New Tab page --- */
+.nh-top{display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:18px 24px 0;color:var(--ntp-mu);font-size:13.5px;font-variant-numeric:tabular-nums}
+.nh-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:700px;margin:0 auto;padding:28px 22px 32px}
+.nh-greet{text-align:center;margin-bottom:28px}
+.nh-greet h1{margin:0;font-size:40px;font-weight:600;letter-spacing:-.025em;background:linear-gradient(180deg,#fff 30%,#b9bfe0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nh-greet p{margin:6px 0 0;color:var(--ntp-mu);font-size:15px}
+.nh-bar{position:relative;display:flex;align-items:center;gap:6px;width:100%;height:60px;padding:0 7px 0 20px;border-radius:30px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.05);transition:border-color .18s,box-shadow .18s,background .18s}
+.nh-bar:hover{background:rgba(255,255,255,.075)}
+.nh-bar:focus-within{border-color:rgba(160,145,255,.7);box-shadow:0 14px 40px rgba(0,0,0,.28),0 0 0 4px rgba(143,124,255,.18)}
+.nh-bar.err{border-color:rgba(244,63,94,.6);box-shadow:0 14px 40px rgba(0,0,0,.28),0 0 0 4px rgba(244,63,94,.14)}
+.nh-bar.shake{animation:ntpshake .38s cubic-bezier(.36,.07,.19,.97)}
+@keyframes ntpshake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.nh-bar>svg{flex:none;width:20px;height:20px;color:var(--ntp-mu)}
+.nh-bar input{flex:1;height:100%;padding:0 6px;border:0;outline:0;background:none;font-size:18px;color:var(--ntp-tx)}
+.nh-bar input::placeholder{color:var(--ntp-dim)}
+.nh-go{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#8f7cff,#3fb9e8);color:#fff;box-shadow:0 6px 18px rgba(110,100,255,.35);transition:transform .15s,filter .15s}
+.nh-go:hover{filter:brightness(1.1);transform:translateX(1px)}
+.nh-go:active{transform:scale(.94)}
+.nh-go svg{width:20px;height:20px}
+.nh-bar.ok .nh-go{background:linear-gradient(135deg,#34d399,#22b8cf)}
+.nh-err{height:22px;margin:9px 0 0;color:#ff9fb0;font-size:13.5px;opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .2s}
+.nh-err.on{opacity:1;transform:none}
+.nh-app{display:flex;align-items:center;gap:20px;width:100%;margin-top:20px;padding:22px 24px;border-radius:26px;text-align:left;border:1px solid transparent;
+ background:linear-gradient(160deg,rgba(26,29,46,.96),rgba(17,19,31,.96)) padding-box,linear-gradient(135deg,rgba(143,124,255,.7),rgba(63,211,242,.35) 55%,rgba(255,255,255,.08)) border-box;
+ box-shadow:0 20px 50px rgba(0,0,0,.35),0 0 0 rgba(143,124,255,0);transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
+.nh-app:hover{transform:translateY(-3px);box-shadow:0 26px 60px rgba(0,0,0,.4),0 10px 40px rgba(143,124,255,.22)}
+.nh-app:active{transform:translateY(-1px) scale(.995)}
+.nh-app>svg{flex:none;width:72px;height:72px;filter:drop-shadow(0 10px 22px rgba(120,100,255,.4));transition:transform .3s cubic-bezier(.2,1.3,.4,1)}
+.nh-app:hover>svg{transform:rotate(-4deg) scale(1.04)}
+.nh-app .tx{flex:1}
+.nh-app .tag{display:inline-block;margin-bottom:5px;padding:2px 9px;border-radius:999px;background:rgba(143,124,255,.16);color:#c8beff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.nh-app b{display:block;font-size:22px;font-weight:650;letter-spacing:-.015em}
+.nh-app .d{display:block;margin-top:2px;color:var(--ntp-mu);font-size:15px}
+.nh-open{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 16px 0 18px;border-radius:999px;background:rgba(255,255,255,.08);font-weight:600;font-size:14px;transition:background .2s}
+.nh-app:hover .nh-open{background:linear-gradient(135deg,#8f7cff,#3fb9e8)}
+.nh-open svg{width:16px;height:16px}
+.nh-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;margin-top:12px}
+.nh-tool{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.075);transition:background .18s,border-color .18s,transform .18s}
+.nh-tool:hover{background:rgba(255,255,255,.075);border-color:rgba(160,145,255,.35);transform:translateY(-2px)}
+.nh-tool i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(143,124,255,.14);color:#c6bcff}
+.nh-tool:nth-child(2) i{background:rgba(63,211,242,.13);color:#8fe6f7}
+.nh-tool:nth-child(3) i{background:rgba(245,158,11,.13);color:#fcd38a}
+.nh-tool i svg{width:19px;height:19px}
+.nh-tool b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nh-tool small{display:block;color:var(--ntp-mu);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nh-tool span{min-width:0}
+.nh-foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px 22px;color:var(--ntp-dim);font-size:12.5px}
+.nh-dot{width:7px;height:7px;border-radius:50%;background:var(--ntp-dim)}
+.nh-foot[data-s=ok] .nh-dot{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.7)}
+.nh-foot[data-s=warn] .nh-dot{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,.6)}
+.nh-foot[data-s=fail] .nh-dot{background:#f43f5e;box-shadow:0 0 8px rgba(244,63,94,.6)}
+.nh-foot[data-s=pending] .nh-dot{animation:ntppulse 1.2s ease-in-out infinite;background:var(--ntp-mu)}
+.nh-retry{padding:2px 8px;border-radius:8px;color:#c8beff;font-size:12.5px;font-weight:600}
+.nh-retry:hover{background:rgba(255,255,255,.08)}
+#ntp-home.in :is(.nh-greet,.nh-bar,.nh-app,.nh-tools,.nh-foot){animation:ntpin .6s cubic-bezier(.2,.8,.2,1) backwards}
+#ntp-home.in .nh-bar{animation-delay:.06s}#ntp-home.in .nh-app{animation-delay:.12s}#ntp-home.in .nh-tools{animation-delay:.18s}#ntp-home.in .nh-foot{animation-delay:.3s}
+@keyframes ntpin{from{opacity:0;transform:translateY(14px) scale(.99)}}
+#ntp-load.out{animation:ntpout .35s ease forwards}
+@keyframes ntpout{to{opacity:0;transform:scale(.97)}}
+@media (max-width:640px){
+ .nh-top{padding:14px 16px 0}
+ .nh-main{justify-content:flex-start;padding:7vh 16px 24px}
+ .nh-greet{margin-bottom:22px}
+ .nh-greet h1{font-size:31px}
+ .nh-bar{height:54px;padding-left:16px}
+ .nh-bar input{font-size:16px}
+ .nh-go{width:42px;height:42px}
+ .nh-app{gap:14px;padding:18px;border-radius:22px}
+ .nh-app>svg{width:58px;height:58px}
+ .nh-app b{font-size:19px}
+ .nh-app .d{font-size:14px}
+ .nh-open{width:40px;padding:0;justify-content:center}
+ .nh-open span{display:none}
+ .nh-tools{grid-template-columns:1fr;gap:8px}
+ .nh-tool{padding:12px 14px}
+ .nl-title{font-size:21px}
+}
+@media (max-height:620px) and (min-width:641px){.nh-main{justify-content:flex-start;padding-top:24px}.nh-greet{margin-bottom:18px}}
+@media (prefers-reduced-motion:reduce){#ntp,#ntp *,#ntp::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
+<div id="ntp" data-state="load">
+ <section id="ntp-load" aria-live="polite" aria-busy="true">
+  <div class="nl-ring" aria-hidden="true"></div>
+  <h1 class="nl-title">Getting everything ready…</h1>
+  <p class="nl-sub">Starting up</p>
+  <div class="nl-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <ul class="nl-list">
+   <li data-c="math" data-s="pending"><span class="nl-ic" aria-hidden="true"></span><b>Nimbus Math</b><small>Waiting</small></li>
+   <li data-c="catalog" data-s="pending"><span class="nl-ic" aria-hidden="true"></span><b>Game library</b><small>Waiting</small></li>
+   <li data-c="server" data-s="pending"><span class="nl-ic" aria-hidden="true"></span><b>Nimbus server</b><small>Waiting</small></li>
+  </ul>
+  <div class="nl-acts" hidden><button type="button" class="ntp-btn pri" data-a="retry">Retry</button><button type="button" class="ntp-btn sec" data-a="skip">Continue anyway</button></div>
+ </section>
+ <section id="ntp-home">
+  <div class="nh-top"><span class="nh-clock"></span></div>
+  <main class="nh-main">
+   <div class="nh-greet"><h1>Hello</h1><p class="nh-date"></p></div>
+   <form class="nh-bar" autocomplete="off" novalidate>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5l3.5 3.5L5 13.5M10.5 14h5"/></svg>
+    <input id="ntp-cmd" type="text" placeholder="Enter a command" aria-label="Command" aria-describedby="ntp-err" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button type="submit" class="nh-go" aria-label="Go"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5"/></svg></button>
+   </form>
+   <p class="nh-err" id="ntp-err" role="alert"></p>
+   <button type="button" class="nh-app" data-open="solve" aria-label="Open Nimbus Math, your personal math helper">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="nhg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7cff"/><stop offset="1" stop-color="#2cc8ea"/></linearGradient><linearGradient id="nhgh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#nhg)"/><rect width="64" height="64" rx="18" fill="url(#nhgh)"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M21 14.5v13M14.5 21h13M36.5 21h13M16.8 38.3l8.4 8.4M25.2 38.3l-8.4 8.4M36.5 39h13M36.5 46h13"/></g></svg>
+    <span class="tx"><span class="tag">App</span><b>Nimbus Math</b><span class="d">Your personal math helper.</span></span>
+    <span class="nh-open"><span>Open</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5"/></svg></span>
+   </button>
+   <div class="nh-tools">
+    <button type="button" class="nh-tool" data-open="solve"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h12M4 13h12"/></svg></i><span><b>Solve step by step</b><small>Equations &amp; arithmetic</small></span></button>
+    <button type="button" class="nh-tool" data-open="graph"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v14h14"/><path d="M5.5 13c2-6 4-6 5.5-2s3.5 3.5 5-3"/></svg></i><span><b>Graph functions</b><small>Plot up to three curves</small></span></button>
+    <button type="button" class="nh-tool nh-last" data-open="solve" data-q="15% of 80"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 15L15 5"/><circle cx="6" cy="6" r="1.8"/><circle cx="14" cy="14" r="1.8"/></svg></i><span><b>Percents &amp; fractions</b><small>Try 15% of 80</small></span></button>
+   </div>
+  </main>
+  <footer class="nh-foot" data-s="pending"><span class="nh-dot" aria-hidden="true"></span><span class="nh-stat">Checking services…</span><button type="button" class="nh-retry" hidden>Retry</button></footer>
+ </section>
+</div>
+<script>
+/*
+ * New Tab gate. Visitors first see a loading screen that runs real checks (the Nimbus Math module, the game catalog
+ * and the Nimbus server's /nimbus-proxy/status), then the New Tab page. Typing "redirect" in the command bar starts
+ * the Nimbus OS desktop below (its boot() waits for NimbusGate.onEnter). The catalog and status responses are handed
+ * to the desktop through window.__nimbusPrefetch, so the desktop does not request them a second time.
+ * Per browser tab (sessionStorage): the loading screen shows once; after "redirect", a refresh goes straight back to
+ * the desktop. Opening the site in a new tab starts at the New Tab page again.
+ */
+(()=>{
+ const html=document.documentElement,root=document.getElementById('ntp');
+ const ss={get:k=>{try{return sessionStorage.getItem('ntp.'+k)}catch(e){return null}},set:(k,v)=>{try{v==null?sessionStorage.removeItem('ntp.'+k):sessionStorage.setItem('ntp.'+k,v)}catch(e){}}};
+ const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const pre={};
+ window.__nimbusPrefetch={take(k){const p=pre[k];delete pre[k];return p}};
+ let osFn=null,wantOS=false,osStarted=false;
+ function startOS(){wantOS=true;if(osStarted||!osFn)return;osStarted=true;osFn()}
+ window.NimbusGate={onEnter(fn){osFn=fn;if(wantOS)startOS()}};
+ if(html.classList.contains('ntp-skip')){root.hidden=true;startOS();return}
+
+ const $=s=>root.querySelector(s),load=$('#ntp-load'),home=$('#ntp-home'),foot=$('.nh-foot');
+ const firstVisit=!html.classList.contains('ntp-seen');
+ root.dataset.state=firstVisit?'load':'home';
+ if(!firstVisit)home.classList.add('in');
+
+ /* ---------- checks ---------- */
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ function fetchJSON(url,ms,opt){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  return fetch(url,Object.assign({signal:c.signal},opt)).then(r=>{if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});return r.json()})
+   .catch(e=>{throw e.name=='AbortError'?Object.assign(new Error('timeout'),{timeout:1}):e}).finally(()=>clearTimeout(t));
+ }
+ const offline=()=>navigator.onLine===false;
+ const why=e=>offline()?'You appear to be offline':e&&e.timeout?'Timed out':e&&e.status?'Server error ('+e.status+')':'Could not connect';
+ let M=null,mathP=null;
+ const C={
+  math:{label:'Nimbus Math',busy:'Loading Nimbus Math',ms:10000,
+   run(n){return mathP=import('/ntp/math.js'+(n>1?'?r='+n:'')).then(m=>{M=m;return'Ready'})}},
+  catalog:{label:'Game library',busy:'Fetching the game library',ms:10000,
+   run(){const p=fetchJSON('/arcade/catalog.json',this.ms);pre.catalog=p;
+    return p.then(d=>{const n=d&&Array.isArray(d.games)?d.games.filter(g=>g&&g.url&&g.name).length:0;if(!n)throw new Error('empty');return n.toLocaleString()+' games'})}},
+  server:{label:'Nimbus server',busy:'Contacting the Nimbus server',ms:6000,soft:true,
+   run(){
+    // Same request the desktop makes on start-up; the desktop reuses this answer. A sleeping free Render
+    // instance can take up to a minute to wake, so the loading screen stops waiting after 6 s (soft timeout)
+    // while the request carries on for the desktop and the footer.
+    const p=fetchJSON('nimbus-proxy/status',45000,{cache:'no-store'});
+    pre.status=p.catch(()=>null);
+    p.then(d=>{if(C.server.state!='ok')setC('server',...srvState(d))},e=>{if(C.server.late)setC('server','warn',why(e)=='Timed out'?'No answer':why(e))});
+    return p.then(srvState)}}
+ };
+ const srvState=d=>d&&d.ok?['ok','Online']:d&&d.locked?['ok','Online (access key required)']:['warn','Unexpected answer'];
+ const names=['math','catalog','server'];
+ function setC(k,s,msg){
+  const c=C[k];c.state=s;c.msg=msg;
+  const li=load.querySelector(`[data-c="${k}"]`);li.dataset.s=s;li.querySelector('small').textContent=msg;
+  paint();
+ }
+ function runOne(k){
+  const c=C[k];c.tries=(c.tries||0)+1;c.late=false;setC(k,'pending','Checking…');
+  const timer=sleep(c.ms).then(()=>{throw{timeout:1,soft:c.soft}});
+  return Promise.race([c.run(c.tries),timer]).then(r=>{if(Array.isArray(r))setC(k,r[0],r[1]);else setC(k,'ok',r)},e=>{
+   if(c.soft&&e&&e.timeout){c.late=true;setC(k,'warn','Still waking up, continuing')}
+   else setC(k,k=='server'?'warn':'fail',k=='server'&&!offline()&&e&&e.status==502?'Offline':why(e));
+  });
+ }
+ let running=null,checkedAt=null;
+ function runChecks(list){
+  load.classList.remove('bad','done');load.setAttribute('aria-busy','true');$('.nl-acts').hidden=true;
+  $('.nl-title').textContent='Getting everything ready…';
+  running=Promise.all(list.map(runOne)).then(()=>{running=null;checkedAt=new Date();paint();return names.filter(k=>C[k].state=='fail')});
+  return running;
+ }
+ function paint(){
+  const done=names.filter(k=>C[k].state&&C[k].state!='pending').length;
+  $('.nl-bar i').style.width=(done/names.length*100)+'%';$('.nl-bar').setAttribute('aria-valuenow',Math.round(done/names.length*100));
+  const busy=names.filter(k=>C[k].state=='pending').map(k=>C[k].busy);
+  if(busy.length)$('.nl-sub').textContent=busy[0]+'…'+(busy.length>1?` (+${busy.length-1} more)`:'');
+  // footer of the New Tab page
+  const st=names.map(k=>C[k].state);
+  let s,t,retry=false;
+  if(st.includes('pending')){s='pending';t='Checking services…'}
+  else if(C.math.state=='fail'){s='fail';t="Nimbus Math couldn't load";retry=true}
+  else if(C.catalog.state=='fail'){s='warn';t="Some data couldn't load";retry=true}
+  else if(C.server.state=='warn'){s='warn';t=C.server.late?'Nimbus server is waking up':'Nimbus server '+(C.server.msg||'offline').toLowerCase();retry=!C.server.late}
+  else{s='ok';t='All services ready'}
+  if(s!='pending'&&checkedAt)t+=' · checked '+checkedAt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  foot.dataset.s=s;$('.nh-stat').textContent=t;$('.nh-retry').hidden=!retry;
+ }
+ $('.nh-retry').onclick=()=>{if(!running)runChecks(names.filter(k=>C[k].state!='ok'))};
+
+ /* ---------- loading screen -> New Tab page ---------- */
+ function showHome(){
+  ss.set('ready','1');
+  if(root.dataset.state=='home')return;
+  const go=()=>{root.dataset.state='home';home.classList.add('in');load.classList.remove('out');setTimeout(()=>{if(!matchMedia('(pointer:coarse)').matches)$('#ntp-cmd').focus({preventScroll:true})},50)};
+  if(reduce())go();else{load.classList.add('out');setTimeout(go,300)}
+ }
+ runChecks(names).then(failed=>{
+  if(root.dataset.state!='load')return reopenMath();
+  load.setAttribute('aria-busy','false');
+  if(!failed.length){load.classList.add('done');$('.nl-title').textContent='All set';$('.nl-sub').textContent='Opening your New Tab';showHome();reopenMath();return}
+  load.classList.add('bad');
+  $('.nl-title').textContent=failed.length>1?"Some things didn't load":C[failed[0]].label+" didn't load";
+  $('.nl-sub').textContent=offline()?'You appear to be offline. Check your connection, then retry.':'Check your connection, then retry. You can also continue without it.';
+  $('.nl-acts').hidden=false;$('[data-a=retry]').focus({preventScroll:true});
+ });
+ load.addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]');if(!a)return;
+  if(a.dataset.a=='skip'){showHome();reopenMath();return}
+  runChecks(names.filter(k=>C[k].state=='fail'||(k=='server'&&C[k].state=='warn'&&!C[k].late))).then(failed=>{
+   load.setAttribute('aria-busy','false');
+   if(!failed.length){load.classList.add('done');$('.nl-title').textContent='All set';showHome();reopenMath()}
+   else{load.classList.add('bad');$('.nl-title').textContent="Still couldn't load "+failed.map(k=>C[k].label).join(' and ');$('.nl-acts').hidden=false;$('[data-a=retry]').focus({preventScroll:true})}
+  });
+ });
+ addEventListener('online',()=>{if(!running&&names.some(k=>C[k].state=='fail'))runChecks(names.filter(k=>C[k].state=='fail'))});
+
+ /* ---------- clock + greeting ---------- */
+ let clockT=0;
+ function tick(){
+  const d=new Date(),h=d.getHours();
+  $('.nh-greet h1').textContent=h<5?'Good evening':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  $('.nh-date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+  $('.nh-clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  clockT=setTimeout(tick,60000-d.getSeconds()*1000-d.getMilliseconds()+20);
+ }
+ tick();
+
+ /* ---------- Nimbus Math ---------- */
+ let ui=null;
+ function lastProblem(){try{const h=JSON.parse(localStorage.getItem('nimbusMath.history')||'[]');return Array.isArray(h)&&typeof h[0]=='string'?h[0]:null}catch(e){return null}}
+ function paintLast(){const q=lastProblem(),b=$('.nh-last');if(!q)return;b.dataset.q=q;b.querySelector('b').textContent='Pick up where you left off';b.querySelector('small').textContent=q}
+ paintLast();
+ async function openMath(tab,q,fromHistory){
+  if(!M){
+   if(C.math.state=='pending'&&mathP)await mathP.catch(()=>{});
+   if(!M){await runOne('math');paint()}
+   if(!M)return;
+  }
+  if(!ui){
+   ui=M.createNimbusMath({onClose(){if(history.state&&history.state.ntp=='math')history.back();paintLast()}});
+   root.append(ui.el);
+  }
+  if(!fromHistory&&!(history.state&&history.state.ntp=='math'))history.pushState({ntp:'math',tab},'');
+  ui.open(tab,q);
+ }
+ // Back button closes Nimbus Math; a refresh with it open reopens it.
+ addEventListener('popstate',e=>{
+  if(root.hidden)return;
+  const want=e.state&&e.state.ntp=='math';
+  if(!want&&ui&&ui.isOpen()){ui.close(false);paintLast()}
+  else if(want&&!(ui&&ui.isOpen()))openMath(e.state.tab||'solve','',true);
+ });
+ function reopenMath(){if(history.state&&history.state.ntp=='math'&&root.dataset.state=='home'&&!(ui&&ui.isOpen())&&M)openMath(history.state.tab||'solve','',true)}
+ home.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openMath(b.dataset.open,b.dataset.q||'')});
+
+ /* ---------- command bar: "redirect" opens the Nimbus OS desktop ---------- */
+ const form=$('.nh-bar'),cmd=$('#ntp-cmd'),err=$('.nh-err');
+ let errT=0;
+ function fail(msg){
+  err.textContent=msg;err.classList.add('on');form.classList.add('err');
+  form.classList.remove('shake');void form.offsetWidth;if(!reduce())form.classList.add('shake');
+  clearTimeout(errT);errT=setTimeout(clearErr,4000);
+ }
+ function clearErr(){err.classList.remove('on');form.classList.remove('err')}
+ cmd.addEventListener('input',clearErr);
+ form.addEventListener('animationend',()=>form.classList.remove('shake'));
+ form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const v=cmd.value.trim();
+  if(!v){fail('Type a command first.');cmd.focus();return}
+  if(v!=='redirect'){fail(`“${v.length>24?v.slice(0,24)+'…':v}” isn't a recognized command.`);cmd.select();return}
+  enter();
+ });
+ let entering=false;
+ function enter(){
+  if(entering)return;entering=true;
+  clearErr();form.classList.add('ok');cmd.blur();
+  ss.set('view','os');
+  if(ui&&ui.isOpen())ui.close(false);
+  if(history.state&&history.state.ntp=='math')history.replaceState(null,'');
+  clearTimeout(clockT);
+  const desk=document.getElementById('desk');
+  root.classList.add('leaving');
+  startOS();
+  if(!reduce()&&desk&&!document.body.classList.contains('noanim')){desk.classList.remove('wake');void desk.offsetWidth;desk.classList.add('wake');setTimeout(()=>desk.classList.remove('wake'),1100)}
+  setTimeout(()=>{root.hidden=true;root.classList.remove('leaving');if(ui)ui.el.remove()},reduce()?0:480);
+ }
+})();
+</script>
 <div id="desk"><div id="icons"></div><aside id="hub" hidden aria-label="Jump back in"></aside><div id="wins"></div></div>
 
 <div id="bar">
@@ -939,7 +1311,8 @@ $('#toast').onclick=()=>{const a=toastAct;toastAct=null;clearTimeout(toastT);hid
 
 /* games: catalog, recently played, cover art (shared by the Game Library, launcher, search and the desktop hub) */
 let CATALOG=null,catP=null;
-function catalog(){return catP||(catP=fetch('/arcade/catalog.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>CATALOG=(d.games||[]).filter(g=>g&&g.url&&g.name)).catch(e=>{catP=null;throw e}))}
+// The New Tab loading screen already fetched the catalog: reuse that answer (once) instead of downloading it again.
+function catalog(){const net=()=>fetch('/arcade/catalog.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),pre=window.__nimbusPrefetch&&window.__nimbusPrefetch.take('catalog');return catP||(catP=(pre?pre.catch(net):net()).then(d=>CATALOG=(d.games||[]).filter(g=>g&&g.url&&g.name)).catch(e=>{catP=null;throw e}))}
 const normName=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'');
 // Best matches first; games whose files are missing go after the playable ones.
 function searchGames(all,ql){const n=normName(ql);if(!n)return[];const a=[],b=[],c=[];for(const g of all){const k=normName(g.name);if(k.startsWith(n))(g.missing?c:a).push(g);else if(k.includes(n))(g.missing?c:b).push(g)}return a.concat(b,c)}
@@ -1036,7 +1409,9 @@ const LOCALNET=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::
 document.addEventListener('securitypolicyviolation',e=>{if(!PROXY&&/frame|child/.test(e.violatedDirective)&&!FRAMEBLOCK){FRAMEBLOCK=true;browsers.forEach(f=>f())}});
 function checkProxy(){
  if(!/^https?:$/.test(location.protocol))return Promise.resolve();
- return fetch('nimbus-proxy/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+ // First call: reuse the status request the New Tab loading screen made (it may still be waiting for Render to wake up).
+ const pre=window.__nimbusPrefetch&&window.__nimbusPrefetch.take('status');
+ return (pre||fetch('nimbus-proxy/status',{cache:'no-store'}).then(r=>r.ok?r.json():null)).then(d=>{
   if(d&&d.ok&&typeof d.prefix=='string'){PROXY=d.prefix;PROXY_LOCKED=false;ADV=!!d.advanced&&'serviceWorker' in navigator&&isSecureContext}else if(d&&d.locked)PROXY_LOCKED=true;
   browsers.forEach(f=>f());
  }).catch(()=>{});
@@ -1502,7 +1877,9 @@ function boot(d){
 }
 const hot=window.claude&&window.claude.hot;
 hot&&hot.snapshot&&hot.snapshot(()=>({open:W.filter(w=>!w.A.hide).map(w=>w.id),unlocked:!locked}));
-hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data||{});
+const start=()=>hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data||{});
+// The desktop starts once the visitor types "redirect" on the New Tab page (or straight away after a refresh on the desktop).
+window.NimbusGate?window.NimbusGate.onEnter(start):start();
 }
 </script>
 </body>

@@ -6,7 +6,9 @@
  *   npm run rights:report    -> CLOUDFLARE_RIGHTS_REVIEW.md only, no build
  *
  * What goes into dist/ (the same URLs server.js serves today):
- *   /index.html                      <- index.html
+ *   /index.html                      <- index.html (New Tab gate + Nimbus OS desktop)
+ *   /ntp/...                         <- public/ntp/ (Nimbus Math, loaded by the New Tab page)
+ *   /favicon.ico, /favicon.svg, /apple-touch-icon.png, /icon-*.png, /site.webmanifest  <- public/
  *   /arcade/catalog.json             <- public/arcade/catalog.json (minus excluded titles)
  *   /arcade/truffled/...             <- Nimbus-Truffled-Games/public/arcade/truffled/
  *   /arcade/truffled-covers/...      <- Nimbus-Truffled-Games/public/arcade/truffled-covers/
@@ -202,6 +204,13 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 copyFile(path.join(ROOT, 'index.html'), path.join(OUT, 'index.html'));
+// New Tab page: Nimbus Math module, site icons and the web app manifest.
+copyTree(path.join(ROOT, 'public/ntp'), '/ntp/');
+const ROOT_FILES = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'site.webmanifest'];
+for (const f of ROOT_FILES) {
+  if (!fs.existsSync(path.join(ROOT, 'public', f))) fail(`public/${f} is missing (regenerate icons with: node scripts/build-icons.mjs)`);
+  copyFile(path.join(ROOT, 'public', f), path.join(OUT, f));
+}
 for (const c of COLLECTIONS) {
   const src = path.join(ROOT, c.src);
   if (!fs.existsSync(src)) fail(`Game folder missing: ${c.src}`);
@@ -267,7 +276,8 @@ if (typeFixes.length) {
 fs.writeFileSync(path.join(OUT, '_routes.json'), JSON.stringify({
   version: 1,
   include: ['/*'],
-  exclude: ['/', '/index.html', '/arcade/*', '/truffled/*', '/covers/*', '/scramjet/*', '/controller/*', '/libcurl/*', '/seraph/*', '/sw.js', '/favicon.ico', '/404.html'],
+  exclude: ['/', '/index.html', '/arcade/*', '/truffled/*', '/covers/*', '/scramjet/*', '/controller/*', '/libcurl/*', '/seraph/*', '/ntp/*',
+    '/sw.js', '/404.html', ...ROOT_FILES.map(f => '/' + f)],
 }, null, 2));
 fileCount += 5;
 
