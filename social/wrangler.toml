@@ -23,8 +23,8 @@ keep_vars = true
 [[d1_databases]]
 binding = "DB"
 database_name = "nimbus-social"
-# Replace with the id printed by: npx wrangler d1 create nimbus-social
-database_id = "00000000-0000-0000-0000-000000000000"
+# Created with: npx wrangler d1 create nimbus-social
+database_id = "790a4611-4120-4c94-a10a-121f4816d36d"
 migrations_dir = "migrations"
 
 [[durable_objects.bindings]]
