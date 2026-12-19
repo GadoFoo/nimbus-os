@@ -1,7 +1,8 @@
 // Nimbus Movies API (Cloudflare Worker). Docs: /movies-api/ on the site, and MOVIES.md in the repository.
-import { ApiError, ATTRIBUTION, BROWSER_TTL, TTL, VERSION, cached, errorBody, fail, intParam, json, movieId, now, ok, query, region } from './lib.js';
+import { ApiError, ATTRIBUTION, BROWSER_TTL, TTL, VERSION, cached, edgeKey, errorBody, fail, intParam, json, movieId, now, ok, query, region } from './lib.js';
 import { METADATA, metadataProvider } from './providers/index.js';
 import { archiveSources, justwatchSources } from './sources/index.js';
+import { IDENT, MAX_FREE_PAGES, archiveHealth, archiveSource, freeCatalog, playback, subtitles } from './sources/archive.js';
 import { slug } from './providers/tmdb.js';
 
 const BASE = '/api/movies';
@@ -73,7 +74,7 @@ const iso = t => new Date(t * 1000).toISOString();
 
 async function movie(env, ctx, id) {
   const p = metadataProvider(env);
-  const c = await cached(env, ctx, { key: `movie:${p.id}:${id}`, kind: 'movie', ttl: TTL.movie, provider: p.id }, async () => {
+  const c = await cached(env, ctx, { key: `movie2:${p.id}:${id}`, kind: 'movie', ttl: TTL.movie, provider: p.id }, async () => {
     const m = await p.movie(env, id);
     if (!m) fail(404, 'not_found', 'There’s no movie with that id.');
     return m;
@@ -84,11 +85,37 @@ async function sourcesFor(env, ctx, m, reg) {
   const arch = await cached(env, ctx, { key: `archive2:${m.id}`, kind: 'sources', ttl: 7 * 86400, provider: 'archive' }, () => archiveSources(env, m));
   return [...arch.value, ...justwatchSources(m, reg)];
 }
+// One word for how a film can be watched in a region, best option first. The app shows it as a label.
+//   free (Nimbus Movies can play it, or a service offers it free), free_with_ads, subscription, rent_or_buy,
+//   unavailable (no service offers it in this country).
+export function availability(sources) {
+  const has = o => sources.some(s => s.offers.includes(o));
+  const playable = sources.find(s => s.playable);
+  const status = playable || has('free') ? 'free' : has('free_with_ads') ? 'free_with_ads' : has('subscription') ? 'subscription'
+    : has('rent') || has('buy') ? 'rent_or_buy' : 'unavailable';
+  return { status, playable: !!playable, play_id: playable ? playable.play_id : null };
+}
+
+// Free-library items link their TMDB id to the Archive item they were matched from, so the details page
+// offers the same film the library showed (instead of searching the Archive again).
+async function seedArchive(env, ctx, items) {
+  if (!items.length) return;
+  const t = now();
+  const stmt = env.DB.prepare(`INSERT INTO entries (key, kind, body, provider, fetched, expires) VALUES (?1, 'sources', ?2, 'archive', ?3, ?4)
+    ON CONFLICT (key) DO UPDATE SET body = excluded.body, fetched = excluded.fetched, expires = excluded.expires`);
+  ctx.waitUntil((async () => {
+    try { await env.DB.batch(items.map(m => stmt.bind(`archive2:${m.id}`, JSON.stringify([archiveSource(m.free.identifier, m.free.license)]), t, t + TTL.free))); }
+    catch (e) { console.error('d1 seed', e); }
+    if (typeof caches !== 'undefined') await Promise.all(items.map(m => caches.default.delete(edgeKey(`archive2:${m.id}`)).catch(() => {})));
+  })());
+}
+
 // The full movie record, shaped for the region the visitor is in.
 function present(m, reg, sources) {
   const { watch_providers, content_ratings, genre_ids, ...rest } = m;
   return {
     ...rest,
+    availability: availability(sources),
     content_rating: content_ratings?.[reg] || content_ratings?.US || null,
     content_rating_region: content_ratings?.[reg] ? reg : content_ratings?.US ? 'US' : null,
     streaming: { region: reg, available: sources.length > 0, regions_with_providers: Object.keys(watch_providers || {}).sort() },
@@ -100,7 +127,8 @@ async function route(path, url, request, env, ctx) {
   if (path === '/') {
     return { ttl: 3600, data: {
       name: 'Nimbus Movies API', version: VERSION, docs: '/movies-api/', status: '/movies-api/status',
-      endpoints: ['/trending', '/popular', '/latest', '/search?q=', '/genres', '/discover?genre=', '/{id}', '/{id}/images', '/{id}/cast', '/{id}/sources', '/health'].map(e => BASE + e),
+      endpoints: ['/trending', '/popular', '/latest', '/search?q=', '/genres', '/discover?genre=&availability=', '/free', '/play/{archive_id}', '/play/{archive_id}/subtitles/{n}',
+        '/{id}', '/{id}/images', '/{id}/cast', '/{id}/sources', '/{id}/recommendations', '/health'].map(e => BASE + e),
     } };
   }
   if (path === '/health') return { ttl: 0, data: await health(env, ctx) };
@@ -126,31 +154,61 @@ async function route(path, url, request, env, ctx) {
   }
   if (path === '/discover') {
     const raw = (url.searchParams.get('genre') || '').trim().toLowerCase();
-    if (!raw) fail(400, 'missing_parameter', 'Choose a genre: /api/movies/discover?genre=action (see /api/movies/genres).', { parameter: 'genre' });
+    const avail = (url.searchParams.get('availability') || '').trim().toLowerCase();
+    const MONEY = { free: 'free|ads', subscription: 'flatrate' };
+    if (avail && !MONEY[avail]) fail(400, 'invalid_parameter', '"availability" must be free or subscription.', { parameter: 'availability' });
+    if (!raw && !avail) fail(400, 'missing_parameter', 'Choose a genre: /api/movies/discover?genre=action (see /api/movies/genres), or an availability.', { parameter: 'genre' });
     const p = metadataProvider(env), g = await genresOf(env, ctx, p);
-    const genre = g.find(x => String(x.id) === raw || x.slug === slug(raw));
-    if (!genre) fail(400, 'invalid_parameter', 'Unknown genre. Use an id or name from /api/movies/genres.', { parameter: 'genre', allowed: g.map(x => x.slug) });
+    const genre = raw ? g.find(x => String(x.id) === raw || x.slug === slug(raw)) : null;
+    if (raw && !genre) fail(400, 'invalid_parameter', 'Unknown genre. Use an id or name from /api/movies/genres.', { parameter: 'genre', allowed: g.map(x => x.slug) });
     const sorts = { popular: 'popularity.desc', rating: 'vote_average.desc', newest: 'primary_release_date.desc' };
     const sortName = (url.searchParams.get('sort') || 'popular').toLowerCase();
     if (!sorts[sortName]) fail(400, 'invalid_parameter', '"sort" must be popular, rating or newest.', { parameter: 'sort' });
     const page = intParam(url, 'page', { min: 1, max: 500, def: 1 });
-    const c = await cached(env, ctx, { key: `discover:${p.id}:${genre.id}:${sortName}:${page}`, kind: 'discover', ttl: TTL.discover, provider: p.id },
-      () => p.discover(env, genre.id, page, sorts[sortName], g));
-    return { ttl: TTL.discover, data: c.value.results, meta: { genre, sort: sortName, ...listMeta(c.value, c) } };
+    const reg = avail ? region(url, request, env) : null;
+    const key = `discover:${p.id}:${genre ? genre.id : '-'}:${sortName}:${page}${avail ? `:${avail}:${reg}` : ''}`;
+    const ttl = avail ? TTL.availability : TTL.discover;
+    const c = await cached(env, ctx, { key, kind: 'discover', ttl, provider: p.id },
+      () => p.discover(env, genre ? genre.id : null, page, sorts[sortName], g, avail ? { region: reg, monetization: MONEY[avail] } : {}));
+    return { ttl, data: c.value.results, meta: { genre, sort: sortName, ...(avail ? { availability: avail, region: reg } : {}), ...listMeta(c.value, c) } };
   }
 
-  const m = path.match(/^\/([^/]+)(?:\/(images|cast|sources))?$/);
+  // The free library: openly licensed films Nimbus Movies plays itself (Internet Archive), matched to TMDB.
+  if (path === '/free') {
+    const page = intParam(url, 'page', { min: 1, max: MAX_FREE_PAGES, def: 1 }), p = metadataProvider(env);
+    const g = await genresOf(env, ctx, p);
+    const c = await cached(env, ctx, { key: `free:v1:${page}`, kind: 'list', ttl: TTL.free, provider: 'archive' }, () => freeCatalog(env, p, g, page));
+    if (c.cache === 'miss') await seedArchive(env, ctx, c.value.results);
+    return { ttl: TTL.free, data: c.value.results, meta: { ...listMeta(c.value, c), source: 'Internet Archive', per_page: undefined, scanned: c.value.scanned } };
+  }
+
+  // Playable files for one Internet Archive film (only public domain / Creative Commons items).
+  const play = path.match(/^\/play\/([^/]+)(?:\/subtitles\/(\d{1,2}))?$/);
+  if (play) {
+    let ident = '';
+    try { ident = decodeURIComponent(play[1]); } catch {}
+    if (!IDENT.test(ident)) fail(400, 'invalid_id', 'That isn’t an Internet Archive identifier.');
+    const c = await cached(env, ctx, { key: `play:${ident}`, kind: 'play', ttl: TTL.play, provider: 'archive' }, () => playback(env, ident));
+    if (play[2] !== undefined) {
+      const sc = await cached(env, ctx, { key: `subs:${ident}:${+play[2]}`, kind: 'play', ttl: TTL.play, provider: 'archive' }, () => subtitles(env, c.value, +play[2]));
+      return { ttl: TTL.play, data: sc.value, meta: { cache: sc.cache, fetched_at: iso(sc.fetched) } };
+    }
+    return { ttl: TTL.play, data: c.value, meta: { cache: c.cache, fetched_at: iso(c.fetched) } };
+  }
+
+  const m = path.match(/^\/([^/]+)(?:\/(images|cast|sources|recommendations))?$/);
   if (!m) fail(404, 'not_found', 'Unknown endpoint. See /api/movies for the list.');
   const id = movieId(m[1]), reg = region(url, request, env);
   const c = await movie(env, ctx, id);
   const meta = { cache: c.cache, fetched_at: iso(c.fetched) };
   const mv = c.value;
   if (m[2] === 'images') return { ttl: TTL.movie, data: { id: mv.id, title: mv.title, poster: mv.poster, backdrop: mv.backdrop, ...mv.images }, meta };
+  if (m[2] === 'recommendations') return { ttl: TTL.movie, data: mv.recommendations || [], meta };
   if (m[2] === 'cast') return { ttl: TTL.movie, data: { id: mv.id, title: mv.title, directors: mv.directors, cast: mv.cast, crew: mv.crew }, meta };
   const sources = await sourcesFor(env, ctx, mv, reg);
   if (m[2] === 'sources') {
     return { ttl: 12 * 3600, data: { id: mv.id, title: mv.title, region: reg, sources, watch_page_url: mv.watch_providers?.[reg]?.link || null },
-      meta: { ...meta, regions_with_providers: Object.keys(mv.watch_providers || {}).sort(),
+      meta: { ...meta, availability: availability(sources), regions_with_providers: Object.keys(mv.watch_providers || {}).sort(),
         note: 'url opens the provider: the film’s own page (url_type "title"), the provider’s search for the title ("search") or its homepage ("homepage"). url is null when no official address is known.' } };
   }
   return { ttl: TTL.movie, data: present(mv, reg, sources), meta };
@@ -175,6 +233,11 @@ async function health(env, ctx) {
     } catch (e) { providers.push({ id: p.id, name: p.name, status: 'down', message: e instanceof ApiError ? e.message : 'Unreachable' }); }
   }
   checks.providers = providers;
+  // Playback source (optional: when it's down the app still works, it just can't play free films).
+  try {
+    const c = await cached(env, ctx, { key: 'health:archive', kind: 'health', ttl: TTL.health, provider: 'archive' }, () => archiveHealth(env));
+    checks.playback = { id: 'archive', name: 'Internet Archive', status: 'ok', latency_ms: c.value.latency_ms };
+  } catch (e) { checks.playback = { id: 'archive', name: 'Internet Archive', status: 'down' }; }
   const anyProvider = providers.some(p => p.status === 'ok');
   const status = checks.database.status !== 'ok' ? 'down' : !anyProvider ? (providers.every(p => p.status === 'not_configured') ? 'not_configured' : 'degraded') : 'operational';
   return { status, version: VERSION, time: new Date().toISOString(), response_ms: Date.now() - started, checks, attribution: ATTRIBUTION };

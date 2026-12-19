@@ -73,12 +73,12 @@ export function region(url, request, env) {
 // TTLs in seconds, per kind of data. Browsers may reuse a response for at most BROWSER_TTL.
 export const TTL = {
   trending: 3600, popular: 6 * 3600, latest: 3 * 3600, genres: 7 * 86400, discover: 6 * 3600,
-  search: 6 * 3600, movie: 86400, health: 60,
+  search: 6 * 3600, movie: 86400, health: 60, free: 7 * 86400, play: 7 * 86400, availability: 12 * 3600,
 };
 export const BROWSER_TTL = 300;
 export const MAX_AGE = 150 * 86400;   // TMDB allows caching for at most 6 months
 
-const edgeKey = key => new Request('https://nimbus-movies.cache/' + encodeURIComponent(key));
+export const edgeKey = key => new Request('https://nimbus-movies.cache/' + encodeURIComponent(key));
 
 /**
  * Returns { value, cache: 'edge'|'db'|'miss'|'stale', fetched }.
