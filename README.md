@@ -56,5 +56,8 @@ The cloud tab does not host game streams. Actual PC/console streaming is supplie
 ## Accounts, reviews, chat and multiplayer
 Three desktop apps, **Nimbus Accounts**, **Nimbus Chat** and **Nimbus Multiplayer** (chess, Connect Four, Color Clash, blackjack), plus a ☆ Reviews panel in every window. They are optional and run on a separate Cloudflare Worker (`social/`: D1 + Durable Objects). Their code only downloads when someone opens one of them or is signed in. Setup, deployment and the security model: [SOCIAL.md](SOCIAL.md).
 
+## Nimbus Movies and the Nimbus Movies API
+**Nimbus Movies** is a desktop app for trending, popular and new movies, search, genres, details, trailers, where to watch, and a watchlist. Its data comes from the **Nimbus Movies API** (`/api/movies`), a separate Cloudflare Worker (`movies/`: D1 + edge cache) that holds the TMDB key server-side. Docs at `/movies-api/`, status at `/movies-api/status`. Setup and deployment: [MOVIES.md](MOVIES.md).
+
 ## Existing Nimbus features
 The original Nimbus desktop and proxy server are retained. `ACCESS_KEY` can still be set as an environment variable to protect proxy access.
