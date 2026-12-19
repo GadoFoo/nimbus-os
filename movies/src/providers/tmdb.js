@@ -18,8 +18,11 @@ export const tmdb = {
     const u = new URL(base + path);
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
     const headers = { accept: 'application/json' };
-    if (env.TMDB_TOKEN) headers.authorization = 'Bearer ' + env.TMDB_TOKEN;
-    else u.searchParams.set('api_key', env.TMDB_API_KEY);
+    // TMDB offers two credentials: the long "API Read Access Token" (sent as a Bearer header) and the short
+    // 32-character "API Key" (sent as ?api_key=). Accept either in either secret, since they're easy to mix up.
+    const cred = String(env.TMDB_TOKEN || env.TMDB_API_KEY).trim();
+    if (/^[0-9a-f]{32}$/i.test(cred)) u.searchParams.set('api_key', cred);
+    else headers.authorization = 'Bearer ' + cred;
     return upstream(u.toString(), { headers }, { name: 'TMDB' });
   },
 
