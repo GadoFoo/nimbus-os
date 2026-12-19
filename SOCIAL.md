@@ -57,14 +57,16 @@ Run these from the repository root, signed in to the Cloudflare account that own
    Variables and Secrets, and add a text variable `MODERATORS` = `yourusername` (comma-separated for several
    people). Create those accounts in Nimbus Accounts first. Moderators get a **Moderation** page in Nimbus
    Accounts.
-6. **Merge the branch.** Root `wrangler.toml` already contains the service binding the site needs:
+6. **Connect the site to the Worker.** In the root `wrangler.toml`, remove the `# ` from these three lines
+   and commit to `main`:
    ```toml
    [[services]]
    binding = "SOCIAL"
    service = "nimbus-social"
    ```
-   Cloudflare Pages rebuilds from `main` as usual. Deploy the Worker (step 4) **before** merging, so the
-   binding has something to point to.
+   Cloudflare Pages rebuilds and the apps go live. Only do this **after** step 4: Cloudflare won't deploy
+   the site while the binding points at a Worker that doesn't exist. Until then, the site deploys normally
+   and the new apps say accounts aren't set up yet.
 
 There are **no secrets** to set. Passwords are hashed in the Worker. The browser never sees a key, database id
 or credential. Sessions are random tokens in an HttpOnly cookie, and only their SHA-256 is stored.

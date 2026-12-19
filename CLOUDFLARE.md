@@ -21,8 +21,8 @@ browser ──► Cloudflare Pages ──┬─ /, /ntp/*, icons, /arcade/*, /se
 ```
 
 Accounts, reviews, Nimbus Chat and Nimbus Multiplayer run on their own Worker (`social/`, with D1 and Durable
-Objects), not on Render. See [SOCIAL.md](SOCIAL.md) for setup; deploy that Worker before merging, because the
-Pages config binds to it.
+Objects), not on Render. See [SOCIAL.md](SOCIAL.md) for setup. The `SOCIAL` binding in `wrangler.toml` stays
+commented out until that Worker is deployed, because Pages won't deploy with a binding to a missing Worker.
 
 ## Settings for the Cloudflare Pages project
 
