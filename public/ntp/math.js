@@ -855,15 +855,19 @@ export function createNimbusMath() {
 export const ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2563eb"/><g fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round"><path d="M21 13.5v14M14 20.5h14M36 20.5h14M16.3 37.8l9.4 9.4M25.7 37.8l-9.4 9.4M36 38.8h14M36 46.2h14"/></g></svg>`;
 
 const EXAMPLES = [
-  ['2x + 5 = 17', 'Linear equation'], ['x^2 - 5x + 6 = 0', 'Quadratic equation'], ['3/4 + 5/6', 'Fractions'],
-  ['(2 + 3) × 4^2 - 10', 'Order of operations'], ['15% of 80', 'Percentages'], ['factor 360', 'Prime factors'],
-  ['gcd(48, 180)', 'Greatest common divisor'], ['sqrt(72)', 'Simplify a root'], ['derivative of x^3 - 4x', 'Derivative'],
-  ['12 is what percent of 48', 'Percentages'], ['expand (x + 3)(x - 2)', 'Expand'], ['sin(30) + cos(60)', 'Trigonometry'],
+  ['3x − 7 = 2x + 5', 'Variables on both sides'], ['x^2 - 5x + 6 = 0', 'Quadratic equation'], ['2/3 + 3/4', 'Adding fractions'],
+  ['4/9 ÷ 2/3', 'Dividing fractions'], ['35% of 140', 'Percent of a number'], ['factor 252', 'Prime factorization'],
+  ['gcd(84, 120)', 'Greatest common factor'], ['sqrt(98)', 'Simplifying roots'], ['Pythagorean theorem', 'Topic'],
+  ['slope', 'Topic'], ['area of a circle', 'Topic'], ['derivative of x^3 - 4x', 'Power rule'],
 ];
+// Study tools (Ask guide, Methods, Practice, Flashcards) live in learn.js. Bump LEARN_V whenever learn.js changes.
+const LEARN_V = '5';
+const TABS = [['solve', 'Ask'], ['methods', 'Methods'], ['practice', 'Practice'], ['cards', 'Flashcards'], ['graph', 'Graph']];
 const KEYS = [['x', 'x'], ['x²', '^2'], ['^', '^'], ['√', 'sqrt('], ['π', 'π'], ['(', '('], [')', ')'], ['×', '×'], ['÷', '÷'], ['=', '=']];
 const COLORS = ['#3b82f6', '#f59e0b', '#10b981'];
 
 const CSS = `
+html:has(.nmath){scrollbar-gutter:stable}
 .nmath{--bg:#0e0f11;--s1:#15161a;--s2:#1c1e22;--ln:#26282d;--ln2:#34373d;--tx:#ececec;--mu:#9a9ea8;--dim:#6b6f78;--ac:#3b82f6;
  min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .nmath *{box-sizing:border-box}
@@ -872,8 +876,10 @@ const CSS = `
 .nmath-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:28px;height:60px;padding:0 max(20px,calc(50% - 540px));background:rgba(14,15,17,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
 .nmath-logo{display:flex;align-items:center;gap:10px;color:var(--tx);text-decoration:none;font-weight:650;font-size:16px;letter-spacing:-.01em}
 .nmath-logo svg{width:26px;height:26px}
-.nmath-tabs{display:flex;gap:22px;height:100%}
-.nmath-tabs button{position:relative;height:100%;color:var(--mu);font-size:14.5px;font-weight:500}
+.nmath-tabs{display:flex;gap:22px;height:100%;overflow-x:auto;scrollbar-width:none}
+.nmath-tabs::-webkit-scrollbar{display:none}
+@media (max-width:640px){.nmath-tabs{padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}}
+.nmath-tabs button{position:relative;flex:none;height:100%;color:var(--mu);font-size:14.5px;font-weight:500}
 .nmath-tabs button:hover{color:var(--tx)}
 .nmath-tabs button[aria-selected=true]{color:var(--tx)}
 .nmath-tabs button[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--tx);border-radius:2px}
@@ -983,16 +989,19 @@ export function mountNimbusMath(host, opts = {}) {
   el.innerHTML = `
    <header class="nmath-top">
     <a class="nmath-logo" href="/">${ICON}<span>Nimbus Math</span></a>
-    <nav class="nmath-tabs" role="tablist"><button role="tab" data-tab="solve" aria-selected="true">Solve</button><button role="tab" data-tab="graph" aria-selected="false">Graph</button></nav>
-    <button class="nmath-ang" title="Angle unit for sin, cos and tan when solving"></button>
+    <nav class="nmath-tabs" role="tablist">${TABS.map(([k, l], i) => `<button role="tab" data-tab="${k}" aria-selected="${!i}">${l}</button>`).join('')}</nav>
+    <button class="nmath-ang" title="Angle unit for sin, cos and tan"></button>
    </header>
    <main class="nmath-pane" data-pane="solve">
-    <div class="nmath-hero"><h1>Your personal math helper.</h1><p>Type an equation, a calculation or a question. Nimbus Math works it out and shows every step.</p></div>
-    <form class="nmath-ask" autocomplete="off"><input class="nmath-in" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="Try 2x + 5 = 17" aria-label="Math problem"><button class="nmath-go" type="submit">Solve</button></form>
+    <div class="nmath-hero"><h1>How do I solve this?</h1><p>Type a problem or a topic. Nimbus Math shows the method and the theorem behind it, works through a similar example, and checks your answer. You do the solving.</p></div>
+    <form class="nmath-ask" autocomplete="off"><input class="nmath-in" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="A problem like 3x − 4 = 11, or a topic like slope" aria-label="Math problem or topic"><button class="nmath-go" type="submit">Show me how</button></form>
     <div class="nmath-keys">${KEYS.map(([l, v]) => `<button type="button" data-ins="${esc(v)}" aria-label="Insert ${esc(l)}">${esc(l)}</button>`).join('')}</div>
     <div class="nmath-out" aria-live="polite"></div>
     <div class="nmath-more"></div>
    </main>
+   <main class="nmath-pane" data-pane="methods" hidden></main>
+   <main class="nmath-pane" data-pane="practice" hidden></main>
+   <main class="nmath-pane" data-pane="cards" hidden></main>
    <main class="nmath-pane" data-pane="graph" hidden><div class="nmath-g">
     <div class="nmath-gside">
      ${COLORS.map((c, i) => `<label class="nmath-fn"><i style="background:${c}"></i><span>y =</span><input data-fn="${i}" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Function ${i + 1}" placeholder="${['x^2 - 3', 'sin(x)', '2x + 1'][i]}"></label>`).join('')}
@@ -1002,12 +1011,19 @@ export function mountNimbusMath(host, opts = {}) {
     <div class="nmath-gwrap"><canvas></canvas><div class="nmath-gread"></div>
      <div class="nmath-gz"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">${MINUS}</button><button type="button" data-z="reset" aria-label="Reset view" style="font-size:14px">⟲</button></div></div>
    </div></main>
-   <footer class="nmath-foot">Nimbus Math runs in your browser. Problems you type stay on this device.</footer>`;
+   <footer class="nmath-foot">Nimbus Math runs in your browser. Problems you type stay on this device. Practice questions are original and aligned to Common Core standards.</footer>`;
   host.append(el);
 
   const q = s => el.querySelector(s);
   const input = q('.nmath-in'), out = q('.nmath-out'), more = q('.nmath-more');
   let graph = null;
+  const mounted = {};
+  const E = { solve, parse, evaluate, fmt, toFraction, compileFn, MathError, pretty, esc };
+  let learnP = null;
+  const learn = () => learnP || (learnP = import(new URL('learn.js?v=' + LEARN_V, import.meta.url).href)
+    .then(m => m.createLearn(E, { setTab, deg: () => deg }))
+    .catch(e => { learnP = null; throw e; }));
+  const loadErr = '<div class="nmath-err" role="alert"><div>The study tools couldn’t load. Check your connection and try again.</div></div>';
 
   const angBtn = q('.nmath-ang');
   const paintAng = () => { angBtn.textContent = deg ? 'DEG' : 'RAD'; angBtn.setAttribute('aria-label', `Angle unit: ${deg ? 'degrees' : 'radians'}. Switch`); };
@@ -1016,9 +1032,17 @@ export function mountNimbusMath(host, opts = {}) {
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
   function setTab(t) {
     el.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    const tb = el.querySelector(`[data-tab="${t}"]`), nav = tb.parentElement;
+    if (tb.offsetLeft + tb.offsetWidth > nav.scrollLeft + nav.clientWidth - 28 || tb.offsetLeft < nav.scrollLeft) nav.scrollTo({ left: tb.offsetLeft - 8, behavior: 'smooth' });
     el.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== t; });
-    angBtn.style.visibility = t === 'graph' ? 'hidden' : '';
+    angBtn.style.visibility = t === 'solve' ? '' : 'hidden';
     if (t === 'graph') { if (!graph) graph = makeGraph(); graph.resize(); }
+    const fn = { methods: 'mountLibrary', practice: 'mountPractice', cards: 'mountCards' }[t];
+    if (fn && !mounted[t]) {
+      const pane = q(`[data-pane="${t}"]`);
+      mounted[t] = true; pane.innerHTML = '<p class="nmath-note">Loading…</p>';
+      learn().then(L => { pane.innerHTML = ''; L[fn](pane); }, () => { mounted[t] = false; pane.innerHTML = loadErr; });
+    }
   }
 
   q('.nmath-keys').addEventListener('click', e => {
@@ -1038,55 +1062,21 @@ export function mountNimbusMath(host, opts = {}) {
     input.value = b.dataset.q; run(b.dataset.q, true);
     q('.nmath-ask').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
-  out.addEventListener('click', e => {
-    const b = e.target.closest('[data-act]'); if (!b) return;
-    const a = b.dataset.act;
-    if (a === 'graph') { setTab('graph'); graph.set(0, b.dataset.src); scrollTo({ top: 0 }); }
-    else if (a === 'copy') {
-      (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.copy) : Promise.reject()).then(() => {
-        b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy answer'; }, 1400);
-      }).catch(() => { b.lastChild.textContent = 'Copy failed'; });
-    } else if (a === 'zero') { input.value = b.dataset.src + ' = 0'; run(input.value, true); }
-  });
-
   function renderMore() {
     const hist = store.get('history', []);
     more.innerHTML = (hist.length ? `<div class="nmath-sec"><span>Recent</span></div><div class="nmath-recent">${hist.map(h => `<button class="nmath-chip" data-q="${esc(h)}">${esc(pretty(h))}</button>`).join('')}</div>` : '') +
-      `<div class="nmath-sec"><span>Examples</span></div><div class="nmath-ex">${EXAMPLES.map(([x, d]) => `<button data-q="${esc(x)}"><b>${esc(pretty(x))}</b><small>${esc(d)}</small></button>`).join('')}</div>`;
+      `<div class="nmath-sec"><span>Try asking</span></div><div class="nmath-ex">${EXAMPLES.map(([x, d]) => `<button data-q="${esc(x)}"><b>${esc(pretty(x))}</b><small>${esc(d)}</small></button>`).join('')}</div>`;
   }
   function remember(s) {
     const h = store.get('history', []).filter(x => x !== s);
     h.unshift(s); store.set('history', h.slice(0, 8)); renderMore();
   }
-  const ic = {
-    copy: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 4.5V4a1.5 1.5 0 0 0-1.5-1.5h-7A1.5 1.5 0 0 0 3 4v7a1.5 1.5 0 0 0 1.5 1.5H5"/></svg>',
-    graph: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3v14h14"/><path d="M5.5 13c2-6 4-6 5.5-2s3.5 3.5 5-3"/></svg>',
-    zero: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 8h12M4 12h12"/></svg>',
-  };
   function run(src, save) {
     const s = String(src).trim();
-    if (!s) { out.innerHTML = `<div class="nmath-err" role="alert">Type a problem first, like 2x + 5 = 17.</div>`; input.focus(); return; }
-    let r;
-    try { r = solve(s, deg); }
-    catch (err) {
-      const msg = err instanceof MathError ? err.message : 'Something went wrong working that out. Check the problem and try again.';
-      out.innerHTML = `<div class="nmath-err" role="alert"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v5M10 14v.01" stroke-linecap="round"/></svg><div>${esc(msg)}</div></div>`;
-      return;
-    }
+    if (!s) { out.innerHTML = '<div class="nmath-err" role="alert">Type a problem or a topic first, like 3x − 4 = 11 or slope.</div>'; input.focus(); return; }
     if (save) remember(s);
-    const steps = (r.steps || []).filter(x => x.math || x.text);
-    out.innerHTML = `<div class="nmath-card">
-      <div class="nmath-k">${esc(r.title)}</div>
-      <div class="nmath-q">${esc(pretty(s))}</div>
-      <div class="nmath-ans">${esc(r.answer)}</div>
-      ${r.alt ? `<div class="nmath-alt">${esc(r.alt)}</div>` : ''}
-      ${r.note ? `<div class="nmath-note">${esc(r.note)}</div>` : ''}
-      ${steps.length ? `<ol class="nmath-steps">${steps.map(st => `<li>${st.text ? `<div class="t">${esc(st.text)}</div>` : ''}${st.math ? `<div class="m">${esc(st.math)}</div>` : ''}</li>`).join('')}</ol>` : ''}
-      <div class="nmath-acts">
-        <button class="nmath-chip" data-act="copy" data-copy="${esc(r.answer)}">${ic.copy}<span>Copy answer</span></button>
-        ${r.graph ? `<button class="nmath-chip" data-act="graph" data-src="${esc(r.graph)}">${ic.graph}<span>Graph it</span></button>` : ''}
-        ${r.title === 'Expression in x' ? `<button class="nmath-chip" data-act="zero" data-src="${esc(s)}">${ic.zero}<span>Solve = 0</span></button>` : ''}
-      </div></div>`;
+    out.innerHTML = '<p class="nmath-note">Loading…</p>';
+    learn().then(L => L.guide(out, s), () => { out.innerHTML = loadErr; });
   }
 
   function makeGraph() {
