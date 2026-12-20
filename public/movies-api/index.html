@@ -16,38 +16,41 @@
 <div class="wrap">
   <aside class="side" aria-label="On this page">
     <b>Start</b><a href="#overview">Overview</a><a href="#library">What's in the library</a><a href="#format">Response format</a><a href="#movie-object">Movie object</a><a href="#try">Try it</a>
-    <b>Lists</b><a href="#lists">Trending, popular, latest, top</a><a href="#browse">Browse</a><a href="#genres">Genres</a><a href="#search">Search</a>
+    <b>Modern</b><a href="#modern">Modern films</a><a href="#modern-one">Details and play</a>
+    <b>Classics</b><a href="#lists">Trending, popular, latest, top</a><a href="#browse">Browse</a><a href="#genres">Genres</a><a href="#search">Search</a>
     <b>One movie</b><a href="#movie">Details</a><a href="#play">Play</a><a href="#subtitles">Subtitles</a>
     <b>Reference</b><a href="#health">Health</a><a href="#errors">Errors</a><a href="#caching">Caching</a><a href="#attribution">Source</a>
   </aside>
   <main>
     <h1 id="overview">Nimbus Movies API</h1>
-    <p class="lead">Free movies for Nimbus OS: thousands of public-domain feature films from the Internet Archive, with search, genres, details and playable video. It powers the Nimbus Movies app on the desktop.</p>
+    <p class="lead">Free movies for Nimbus OS: modern films that studios post in full on their official YouTube channels, and thousands of public-domain classics from the Internet Archive, with search, genres, details and playable video. It powers the Nimbus Movies app on the desktop.</p>
     <p><span class="pill" id="pill" data-s=""><i></i><span>Checking status…</span></span></p>
     <table>
       <tr><th>Base URL</th><td><code id="base">/api/movies</code> on the Nimbus OS site, e.g. <code>https://cleverlearning-nimbusmath.org/api/movies</code></td></tr>
       <tr><th>Methods</th><td><code>GET</code> (and <code>HEAD</code>). The API is read-only.</td></tr>
       <tr><th>Format</th><td>JSON, UTF-8. Every response has the same envelope (below).</td></tr>
-      <tr><th>Auth</th><td>None. No key is needed: the only source is the Internet Archive's public APIs.</td></tr>
-      <tr><th>Version</th><td>2.0.0</td></tr>
+      <tr><th>Auth</th><td>None. No key is needed to call it.</td></tr>
+      <tr><th>Version</th><td>2.1.0</td></tr>
     </table>
 
     <h2 id="library">What's in the library</h2>
-    <p>Only films that are genuinely free to watch. An item is listed when, on the Internet Archive, it is</p>
+    <p>Only films that are genuinely free to watch, from two sources.</p>
+    <p><b>Modern</b> (ids <code>yt-</code> + a YouTube video id): films posted in full by their studios and distributors on their own official YouTube channels. A video is listed only if it is public, embeddable, not age-restricted, not blocked in the US, an hour to four hours long, and not a trailer, clip or compilation. Release year, genres, director, cast and US rating come from <a href="https://www.wikidata.org" rel="noopener" target="_blank">Wikidata</a>. Before details or playback are served, YouTube is asked whether the video is still up, still embeddable and still on the same official channel. Modern films play in YouTube's player, which may show ads.</p>
+    <p><b>Classics</b> (ids are Internet Archive identifiers). An item is listed when, on the Internet Archive, it is</p>
     <ul>
       <li>in the <a href="https://archive.org/details/feature_films" rel="noopener" target="_blank">Feature Films</a> collection, with media type <code>movies</code>;</li>
       <li>marked <b>public domain</b> (Public Domain Mark, CC0, or the Archive's public-domain licence). Creative Commons claims are not accepted: an uploader can't put a studio's film under their own licence;</li>
-      <li>released in <b>1977 or earlier</b>, so mislabeled uploads of recent films are left out;</li>
+      <li>from <b>1930 or earlier</b>, or from 1931–1977 and on the Archive since before 2016, so mislabeled uploads of studio films are left out;</li>
       <li>available as a browser-playable MP4 (H.264 or MPEG-4);</li>
       <li>not adult or exploitation material, and not a trailer or a bundle of several films.</li>
     </ul>
-    <p>The same rules are checked again on the item itself by <a href="#movie">details</a> and <a href="#play">play</a>, so an id can't be used to reach any other Archive item. Several uploads of the same film are merged (the most watched one is kept). There are no rentals, purchases, subscriptions, ads or third-party streams.</p>
+    <p>The same rules are checked again on the item itself by <a href="#movie">details</a> and <a href="#play">play</a>, so an id can't be used to reach any other Archive item. Several uploads of the same film are merged (the most watched one is kept). There are no rentals, purchases, subscriptions or unofficial streams.</p>
 
     <h2 id="format">Response format</h2>
 <pre>{
   <span class="k">"success"</span>: <span class="n">true</span>,
   <span class="k">"data"</span>: { … } <span class="c">or [ … ]</span>,
-  <span class="k">"meta"</span>: { <span class="k">"page"</span>: 1, <span class="k">"per_page"</span>: 30, <span class="k">"total_results"</span>: 5642, <span class="k">"total_pages"</span>: 100 },
+  <span class="k">"meta"</span>: { <span class="k">"page"</span>: 1, <span class="k">"per_page"</span>: 30, <span class="k">"total_results"</span>: 2597, <span class="k">"total_pages"</span>: 100 },
   <span class="k">"attribution"</span>: { <span class="k">"source"</span>: <span class="s">"Internet Archive"</span>, <span class="k">"url"</span>: <span class="s">"https://archive.org/details/feature_films"</span>, … }
 }</pre>
     <p>Errors: <code>{ "success": false, "error": { "code": "not_found", "message": "…" } }</code>. See <a href="#errors">Errors</a>.</p>
@@ -71,7 +74,21 @@
     <form class="try" id="tryf"><input id="tryq" value="/api/movies/search?q=his girl friday" aria-label="Path"><button class="btn" type="submit">Send</button></form>
     <pre class="out" id="out">Press Send.</pre>
 
-    <h2 id="lists">Trending, popular, latest, top</h2>
+    <h2 id="modern">Modern films</h2>
+    <table>
+      <tr><th>Endpoint</th><th>Returns</th><th>Cached</th></tr>
+      <tr><td><code>GET /modern?sort=&amp;genre=&amp;decade=&amp;page=</code></td><td>Modern films. <code>sort</code>: <code>popular</code> (default), <code>newest</code>, <code>oldest</code>, <code>added</code>, <code>title</code>, <code>longest</code>, <code>shortest</code>. <code>genre</code>: a slug from <code>/modern/genres</code>. <code>decade</code>: e.g. <code>2010</code>.</td><td>30 min</td></tr>
+      <tr><td><code>GET /modern/genres</code></td><td><code>[ { "slug", "name", "count" } ]</code></td><td>1 h</td></tr>
+      <tr><td><code>GET /modern/channels</code></td><td>The official channels: <code>{ id, name, owner, films, url }</code></td><td>1 h</td></tr>
+      <tr><td><code>GET /modern/search?q=&amp;page=</code></td><td>By title, then cast and director</td><td>30 min</td></tr>
+    </table>
+    <p>List items have the same fields as the <a href="#movie-object">movie object</a>, plus <code>source: "youtube"</code>, <code>channel</code>, <code>certification</code> (US rating, when known) and <code>backdrop</code> (an HD frame). <code>poster</code> is YouTube's 320×180 thumbnail and <code>license_name</code> is <code>"Free with ads"</code>.</p>
+
+    <h2 id="modern-one">Modern details and play</h2>
+    <p><code>GET /movie/yt-{videoId}</code>: the list fields plus the full <code>description</code>, <code>directors</code>, <code>cast</code>, <code>channel</code>, <code>channel_url</code>, <code>watch_url</code>, <code>wikidata_url</code>, <code>availability</code> and <code>related</code>. If YouTube says the video is gone or no longer embeddable, <code>availability.playable</code> is false and <code>availability.label</code> says why.</p>
+    <p><code>GET /play/yt-{videoId}</code> → <code>{ "player": "youtube", "video", "embed_host": "https://www.youtube-nocookie.com", "watch_url", "channel", "duration", "verified" }</code>, or 410 <code>not_playable</code> when the video can't be played any more. <code>verified</code> is false only when YouTube couldn't be reached to check.</p>
+
+    <h2 id="lists">Classics: trending, popular, latest, top</h2>
     <table>
       <tr><th>Endpoint</th><th>Order</th><th>Cached</th></tr>
       <tr><td><code>GET /trending?page=</code></td><td>Most watched this week</td><td>1 h</td></tr>
@@ -81,7 +98,7 @@
     </table>
     <p><code>page</code>: 1–100. Pages hold up to 30 films (fewer after duplicates are merged).</p>
 
-    <h2 id="browse">Browse</h2>
+    <h2 id="browse">Classics: browse</h2>
     <p><code>GET /browse?genre=&amp;decade=&amp;sort=&amp;page=</code></p>
     <table>
       <tr><td><code>genre</code></td><td>A slug from <a href="#genres">/genres</a>, e.g. <code>film-noir</code></td></tr>
@@ -89,16 +106,16 @@
       <tr><td><code>sort</code></td><td><code>popular</code> (default), <code>trending</code>, <code>added</code>, <code>rating</code>, <code>newest</code>, <code>oldest</code>, <code>title</code></td></tr>
     </table>
 
-    <h2 id="genres">Genres</h2>
+    <h2 id="genres">Classics: genres</h2>
     <p><code>GET /genres</code> → <code>[ { "slug": "comedy", "name": "Comedy" }, … ]</code> (19 genres, cached 7 days).</p>
 
-    <h2 id="search">Search</h2>
+    <h2 id="search">Classics: search</h2>
     <p><code>GET /search?q=&amp;page=</code>. <code>q</code>: 1–100 characters. All words must appear in the title (words of 4+ letters also match as prefixes). If no title matches, descriptions, keywords and credits are searched instead, and <code>meta.matched</code> is <code>"text"</code> rather than <code>"title"</code>. Only letters and digits reach the Archive's search, so no query syntax can be injected.</p>
 
-    <h2 id="movie">Details</h2>
+    <h2 id="movie">Classics: details</h2>
     <p><code>GET /movie/{id}</code>: the list fields plus <code>description</code> (full), <code>directors</code>, <code>cast</code>, <code>creators</code>, <code>language</code>, <code>color</code>, <code>sound</code>, <code>subjects</code>, <code>artwork</code> (a poster or cover image from the item, when there is one), <code>license_name</code>, <code>archive_url</code>, <code>availability</code>, <code>playback</code> (as <a href="#play">play</a>) and <code>related</code> (up to 16 films of the same genre). 404 <code>not_found</code> when the item isn't in the library.</p>
 
-    <h2 id="play">Play</h2>
+    <h2 id="play">Classics: play</h2>
     <p><code>GET /play/{id}</code></p>
 <pre>{ <span class="k">"id"</span>: <span class="s">"Detour"</span>, <span class="k">"title"</span>: <span class="s">"Detour"</span>, <span class="k">"year"</span>: 1945, <span class="k">"license_name"</span>: <span class="s">"Public domain"</span>, <span class="k">"duration"</span>: 4083,
   <span class="k">"sources"</span>: [ { <span class="k">"label"</span>: <span class="s">"480p"</span>, <span class="k">"url"</span>: <span class="s">"https://archive.org/download/Detour/….mp4"</span>, <span class="k">"type"</span>: <span class="s">"video/mp4"</span> }, … ],
@@ -110,7 +127,7 @@
     <p><code>GET /play/{id}/subtitles/{n}</code> → <code>{ "label", "vtt" }</code>: subtitle track <code>n</code> of that film converted to WebVTT. Only files listed in the item's own metadata are fetched.</p>
 
     <h2 id="health">Health</h2>
-    <p><code>GET /health</code> → <code>{ "status": "operational", "provider": "Internet Archive", "library_size": 5642, "latency_ms": 840, "version": "2.0.0" }</code>, or a 503 error when the Archive doesn't answer. Never cached.</p>
+    <p><code>GET /health</code> → <code>{ "status": "operational", "provider": "Internet Archive", "library_size": 2597, "latency_ms": 840, "version": "2.1.0", "modern": { "films", "channels", "updated" } }</code>, or a 503 error when the Archive doesn't answer. Never cached.</p>
 
     <h2 id="errors">Errors</h2>
     <table>
@@ -118,15 +135,17 @@
       <tr><td>400</td><td><code>invalid_parameter</code>, <code>missing_parameter</code>, <code>invalid_id</code></td><td>A parameter is wrong</td></tr>
       <tr><td>403</td><td><code>not_playable</code></td><td>The id isn't a free film in the library</td></tr>
       <tr><td>404</td><td><code>not_found</code></td><td>No such endpoint, film or subtitle track</td></tr>
+      <tr><td>410</td><td><code>not_playable</code></td><td>A modern film was taken down or can no longer be embedded</td></tr>
       <tr><td>405</td><td><code>method_not_allowed</code></td><td>Anything but GET/HEAD</td></tr>
       <tr><td>503</td><td><code>provider_unavailable</code>, <code>provider_busy</code></td><td>The Internet Archive didn't answer or is rate-limiting</td></tr>
+      <tr><td>503</td><td><code>catalog_unavailable</code></td><td>The modern catalog couldn't be loaded</td></tr>
     </table>
 
     <h2 id="caching">Caching</h2>
-    <p>Each answer is kept in Cloudflare's edge cache (Cache API) for the time listed per endpoint (details and playback 24 h, genres 7 days). Browsers may reuse an answer for 5 minutes. The <code>x-cache</code> header says <code>HIT</code> or <code>MISS</code>.</p>
+    <p>Each answer is kept in Cloudflare's edge cache (Cache API) for the time listed per endpoint (classic details and playback 24 h, modern 30 min, genres up to 7 days). Browsers may reuse an answer for 5 minutes. The <code>x-cache</code> header says <code>HIT</code> or <code>MISS</code>.</p>
 
     <h2 id="attribution">Source</h2>
-    <p>Everything comes from the <a href="https://archive.org/" rel="noopener" target="_blank">Internet Archive</a>: its advanced search, metadata API, item thumbnails and the films' own files. Nimbus Movies uses no other movie database, no streaming site and no scraped data.</p>
+    <p>Modern films: official studio and distributor channels on YouTube (via the YouTube Data API and oEmbed) and <a href="https://www.wikidata.org" rel="noopener" target="_blank">Wikidata</a>. Classics: the <a href="https://archive.org/" rel="noopener" target="_blank">Internet Archive</a>'s advanced search, metadata API, item thumbnails and the films' own files. Nimbus Movies uses no TMDB, no unofficial streaming site and no scraped data.</p>
   </main>
 </div>
 <script src="/movies-api/docs.js" defer></script>

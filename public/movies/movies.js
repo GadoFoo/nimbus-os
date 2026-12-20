@@ -1,10 +1,12 @@
 /*
  * Nimbus Movies: free movies you can watch right here. Loaded by desktop.html only when opened.
  *
- * Every film comes from the Nimbus Movies API on this site (/api/movies, cloudflare/movies-api.js), whose only
- * source is the Internet Archive: public-domain feature films, released in 1977 or earlier, that the Archive
- * hosts and lets anyone stream. Every film listed is free and plays in the built-in player, which streams the
- * Archive's own MP4 files from archive.org. No account, no ads, no payment, no TMDB, no third-party streams.
+ * Every film comes from the Nimbus Movies API on this site (/api/movies, cloudflare/movies-api.js), which has
+ * two free sources and no others (no TMDB, no unofficial streams):
+ *   Modern    films posted in full by their studios and distributors on their own official YouTube channels
+ *             (ids "yt-<video id>"). They play in YouTube's embedded player, which may show ads.
+ *   Classics  public-domain feature films (1977 or earlier) from the Internet Archive, streamed as the
+ *             Archive's own MP4 files in the built-in video player.
  *
  * Stored in this browser: the watchlist ("nimbus.movies.watchlist.v2") and where you stopped ("nimbus.movies.progress.v2").
  */
@@ -74,7 +76,11 @@ export function init(host) {
 
   /* ---------------- small helpers ---------------- */
   // Images and video only ever come from archive.org.
-  const thumb = id => (IDENT.test(id || '') ? `https://archive.org/services/img/${encodeURIComponent(id)}` : null);
+  const YT = /^yt-([A-Za-z0-9_-]{11})$/;
+  const isYT = id => YT.test(id || '');
+  const thumb = id => (isYT(id) ? `https://i.ytimg.com/vi/${id.slice(3)}/mqdefault.jpg` : IDENT.test(id || '') ? `https://archive.org/services/img/${encodeURIComponent(id)}` : null);
+  // Big image for the billboard and details page: YouTube's HD thumbnail for modern films.
+  const big = m => { try { const u = new URL(m.backdrop || ''); if (u.protocol === 'https:' && u.hostname === 'i.ytimg.com') return u.href; } catch {} return thumb(m.id); };
   const archiveUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' && /^([a-z0-9-]+\.)*archive\.org$/.test(x.hostname) ? x.href : null; } catch { return null; } };
   const stars = r => (r && r.count && r.average ? `<span class="mv-r" title="${r.count.toLocaleString()} Archive review${r.count === 1 ? '' : 's'}">★ ${r.average.toFixed(1)}<small>/5</small></span>` : '');
   const hm = n => (n ? `${Math.floor(n / 60) ? Math.floor(n / 60) + 'h ' : ''}${n % 60}m` : '');
@@ -99,15 +105,15 @@ export function init(host) {
     const pct = p && p.d ? Math.min(100, Math.round(((p.part || 0) + p.t / p.d) / (p.parts || 1) * 100)) : 0;
     return `<button class="mv-card" data-movie="${esc(m.id)}" title="${esc(m.title)}">
       <span class="mv-poster">${img ? `<img src="${img}" alt="" loading="lazy" decoding="async">` : `<span class="mv-noimg">${esc(m.title)}</span>`}
-        <span class="mv-badge" title="Free to watch in Nimbus Movies">${ICON.play}Free</span>
+        <span class="mv-badge" title="${isYT(m.id) ? 'Free with ads, from the studio' : 'Free, public domain'}">${ICON.play}Free</span>
         ${m.runtime ? `<span class="mv-len">${esc(hm(m.runtime))}</span>` : ''}
         ${pct ? `<span class="mv-prog" title="Watched ${pct}%"><i style="width:${pct}%"></i></span>` : ''}
         <span class="mv-hov">${ICON.play}</span></span>
-      <span class="mv-ct">${esc(m.title)}</span><span class="mv-cm">${[m.year, (m.genres || [])[0] && esc(m.genres[0]), stars(m.rating)].filter(Boolean).join(' · ')}</span></button>`;
+      <span class="mv-ct">${esc(m.title)}</span><span class="mv-cm">${[m.year, (m.genres || [])[0] && esc(m.genres[0]), m.certification && `<span class="mv-cert">${esc(m.certification)}</span>`, stars(m.rating)].filter(Boolean).join(' · ')}</span></button>`;
   }
   const skeleton = n => Array.from({ length: n }, () => '<span class="mv-card mv-sk"><span class="mv-poster"></span><span class="mv-ct"></span><span class="mv-cm"></span></span>').join('');
   const errorBox = (e, retry) => `<div class="mv-err" role="alert"><b>Couldn’t load this</b><p>${esc(e.message)}</p>${retry ? '<button class="mv-btn sm" data-retry>Try again</button>' : ''}</div>`;
-  const credit = () => `<footer class="mv-foot">Every film here is in the public domain and free to watch. Films, images and descriptions from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive</a>.</footer>`;
+  const credit = () => `<footer class="mv-foot">Every film here is free to watch. Modern films are posted in full by their studios on their official YouTube channels and play in YouTube’s player, which may show ads; details from YouTube and <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. Classics are public-domain films from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive</a>.</footer>`;
 
   /* ---------------- the app ---------------- */
   function open(body, win, arg) {
@@ -118,7 +124,7 @@ export function init(host) {
           <button data-view="home">Home</button><button data-view="browse">Browse</button>
           <button data-view="watchlist">My list<em class="mv-count" hidden></em></button>
         </nav>
-        <form class="mv-q" role="search"><span>${ICON.search}</span><input type="search" maxlength="100" placeholder="Search free movies" aria-label="Search movies" autocomplete="off" spellcheck="false"></form>
+        <form class="mv-q" role="search"><span>${ICON.search}</span><input type="search" maxlength="100" placeholder="Search movies" aria-label="Search movies" autocomplete="off" spellcheck="false"></form>
         <button class="mv-ico" data-view="about" aria-label="About Nimbus Movies" title="About">${ICON.info}</button>
       </header>
       <main class="mv-main" tabindex="-1"></main>
@@ -171,6 +177,7 @@ export function init(host) {
       const el = sec.querySelector('.mv-strip'), upd = wireCarousel(sec);
       api(path).then(b => {
         if (!el.isConnected) return;
+        if (!b.data.length && sec.dataset.row.startsWith('m-')) { sec.remove(); return; }
         el.innerHTML = b.data.length ? b.data.map(card).join('') : `<p class="mv-dim">${esc(empty)}</p>`;
         upd();
       }).catch(e => {
@@ -194,12 +201,16 @@ export function init(host) {
 
     /* ----- Home ----- */
     const HOME_ROWS = [
-      { k: 'trending', t: 'Trending this week', path: '/trending', go: { name: 'list', path: '/trending', title: 'Trending this week' } },
-      { k: 'popular', t: 'Most popular', sub: 'All-time most watched', path: '/popular', go: { name: 'list', path: '/popular', title: 'Most popular' } },
-      { k: 'latest', t: 'Recently added', path: '/latest', go: { name: 'list', path: '/latest', title: 'Recently added' } },
-      { k: 'top', t: 'Top rated', sub: 'By Internet Archive reviewers', path: '/top', go: { name: 'list', path: '/top', title: 'Top rated' } },
-      ...[['comedy', 'Comedy'], ['horror', 'Horror'], ['film-noir', 'Film noir'], ['science-fiction', 'Science fiction'], ['western', 'Westerns'], ['mystery', 'Mystery'], ['silent', 'Silent classics'], ['adventure', 'Adventure']]
-        .map(([g, t]) => ({ k: 'g-' + g, t, path: `/browse?genre=${g}`, go: { name: 'browse', genre: g } })),
+      { k: 'm-popular', t: 'Modern movies', sub: 'Free from the studios', path: '/modern?sort=popular', go: { name: 'browse', src: 'modern' } },
+      { k: 'm-added', t: 'New on Nimbus', path: '/modern?sort=added', go: { name: 'browse', src: 'modern', sort: 'added' } },
+      { k: 'm-newest', t: 'Newest releases', path: '/modern?sort=newest', go: { name: 'browse', src: 'modern', sort: 'newest' } },
+      ...[['action', 'Action'], ['comedy', 'Comedy'], ['thriller', 'Thrillers'], ['family', 'Family night'], ['horror', 'Horror'], ['romance', 'Romance'], ['drama', 'Drama'], ['documentary', 'Documentaries']]
+        .map(([g, t]) => ({ k: 'm-g-' + g, t, path: `/modern?genre=${g}`, go: { name: 'browse', src: 'modern', genre: g } })),
+      { k: 'trending', t: 'Classics trending this week', path: '/trending', go: { name: 'list', path: '/trending', title: 'Classics trending this week' } },
+      { k: 'popular', t: 'Most popular classics', sub: 'Public domain, all-time most watched', path: '/popular', go: { name: 'list', path: '/popular', title: 'Most popular classics' } },
+      { k: 'top', t: 'Top rated classics', sub: 'By Internet Archive reviewers', path: '/top', go: { name: 'list', path: '/top', title: 'Top rated classics' } },
+      ...[['film-noir', 'Film noir'], ['comedy', 'Classic comedy'], ['horror', 'Classic horror'], ['western', 'Westerns'], ['silent', 'Silent classics']]
+        .map(([g, t]) => ({ k: 'g-' + g, t, path: `/browse?genre=${g}`, go: { name: 'browse', src: 'classic', genre: g } })),
     ];
     function home(v, signal) {
       const cont = prog.list();
@@ -213,14 +224,18 @@ export function init(host) {
       billboard(main.querySelector('.mv-bill'), signal);
     }
     // The rotating feature at the top: this week's most watched films that have a description.
+    // The rotating feature at the top: the most watched modern films (classics if there are none).
     function billboard(el, signal) {
-      api('/trending').then(b => {
+      // Lead with films that suit everyone: no R ratings, true crime, horror or thrillers in the top spot.
+      const easy = m => !/^(R|NC-17|TV-MA)$/.test(m.certification || '') && !(m.genres || []).some(g => /horror|crime|thriller|documentary/i.test(g));
+      const pick = b => { const d = b.data.filter(m => m.description && m.description.length > 60); return [...d.filter(easy), ...d.filter(m => !easy(m))].slice(0, 5); };
+      api('/modern?sort=popular').then(b => (pick(b).length ? b : api('/trending')), () => api('/trending')).then(b => {
         if (!el.isConnected) return;
-        const slides = b.data.filter(m => m.description && m.description.length > 60).slice(0, 5);
+        const slides = pick(b);
         if (!slides.length) { el.remove(); return; }
         let i = 0, timer = null;
         el.classList.remove('mv-loading');
-        el.innerHTML = `${slides.map((m, k) => `<div class="mv-slide${k ? '' : ' on'}" aria-hidden="${k ? 'true' : 'false'}"><img class="mv-slide-bg" src="${thumb(m.id)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"><img class="mv-slide-frame" src="${thumb(m.id)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"></div>`).join('')}
+        el.innerHTML = `${slides.map((m, k) => `<div class="mv-slide${k ? '' : ' on'}" aria-hidden="${k ? 'true' : 'false'}"><img class="mv-slide-bg" src="${big(m)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"><img class="mv-slide-frame${isYT(m.id) ? ' hd' : ''}" src="${big(m)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"></div>`).join('')}
           <div class="mv-bill-shade"></div><div class="mv-bill-in"></div>
           ${slides.length > 1 ? `<div class="mv-dots" role="tablist" aria-label="Featured">${slides.map((m, k) => `<button role="tab" aria-label="${esc(m.title)}" data-dot="${k}"></button>`).join('')}</div>` : ''}`;
         const inner = el.querySelector('.mv-bill-in');
@@ -229,9 +244,9 @@ export function init(host) {
           el.querySelectorAll('.mv-slide').forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k !== i); });
           el.querySelectorAll('[data-dot]').forEach((d, k) => d.setAttribute('aria-selected', k === i));
           inner.innerHTML = `<div class="mv-bill-txt">
-            <p class="mv-eyebrow"><span class="mv-pill free">${ICON.play}Free</span><span class="mv-pill">#${i + 1} this week</span></p>
+            <p class="mv-eyebrow"><span class="mv-pill free">${ICON.play}${isYT(m.id) ? 'Free with ads' : 'Free'}</span><span class="mv-pill">${isYT(m.id) ? `#${i + 1} on Nimbus` : `#${i + 1} this week`}</span></p>
             <h2>${esc(m.title)}</h2>
-            <p class="mv-bill-meta">${[m.year, hm(m.runtime), stars(m.rating), (m.genres || []).slice(0, 3).map(esc).join(' · ')].filter(Boolean).join('<i>·</i>')}</p>
+            <p class="mv-bill-meta">${[m.year, hm(m.runtime), m.certification && `<span class="mv-cert">${esc(m.certification)}</span>`, stars(m.rating), (m.genres || []).slice(0, 3).map(esc).join(' · ')].filter(Boolean).join('<i>·</i>')}</p>
             <p class="mv-bill-desc">${esc(m.description || '')}</p>
             <div class="mv-acts"><button class="mv-btn xl" data-playnow>${ICON.play}Watch now</button>
               <button class="mv-btn xl ghost" data-movie="${esc(m.id)}">${ICON.info}More info</button></div></div>`;
@@ -254,29 +269,39 @@ export function init(host) {
       paged(main.querySelector('.mv-grid'), main.querySelector('.mv-more'), p => `${v.path}${v.path.includes('?') ? '&' : '?'}page=${p}`);
     }
 
-    /* ----- Browse: genre, decade, sort ----- */
-    const DECADES = [1910, 1920, 1930, 1940, 1950, 1960, 1970];
+    /* ----- Browse: Modern or Classics, then genre, decade, sort ----- */
+    const SRC = {
+      modern: { decades: [1980, 1990, 2000, 2010, 2020], genres: '/modern/genres', list: '/modern', def: 'popular',
+        sorts: [['popular', 'Most popular'], ['added', 'Recently added'], ['newest', 'Newest films'], ['oldest', 'Oldest films'], ['title', 'Title A–Z'], ['shortest', 'Shortest'], ['longest', 'Longest']],
+        blurb: 'Recent films posted in full by their studios and distributors. Free with ads, and every one plays right here.' },
+      classic: { decades: [1910, 1920, 1930, 1940, 1950, 1960, 1970], genres: '/genres', list: '/browse', def: 'popular',
+        sorts: [['popular', 'Most popular'], ['trending', 'Trending'], ['rating', 'Highest rated'], ['added', 'Recently added'], ['newest', 'Newest films'], ['oldest', 'Oldest films'], ['title', 'Title A–Z']],
+        blurb: 'Thousands of public-domain feature films from the Internet Archive. No ads, and every one plays right here.' },
+    };
     function browse(v) {
-      const genre = v.genre || '', sort = v.sort || 'popular', decade = v.decade || '';
-      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Browse</h1><p>The whole free library: thousands of public-domain feature films. Every one plays right here.</p></header>
+      const src = v.src === 'classic' ? 'classic' : 'modern', S = SRC[src];
+      const genre = v.genre || '', sort = S.sorts.some(x => x[0] === v.sort) ? v.sort : S.def, decade = v.decade || '';
+      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Browse</h1><p>${S.blurb}</p></header>
         <div class="mv-filters">
-          <label class="mv-sortl">Decade <select class="mv-sel" data-decade><option value="">Any</option>${DECADES.map(d => `<option value="${d}">${d}s</option>`).join('')}</select></label>
-          <label class="mv-sortl">Sort <select class="mv-sel" data-sort><option value="popular">Most popular</option><option value="trending">Trending</option><option value="rating">Highest rated</option><option value="added">Recently added</option><option value="newest">Newest films</option><option value="oldest">Oldest films</option><option value="title">Title A–Z</option></select></label>
+          <div class="mv-seg" role="tablist" aria-label="Library"><button role="tab" data-src="modern" class="${src === 'modern' ? 'on' : ''}" aria-selected="${src === 'modern'}">Modern</button><button role="tab" data-src="classic" class="${src === 'classic' ? 'on' : ''}" aria-selected="${src === 'classic'}">Classics</button></div>
+          <label class="mv-sortl">Decade <select class="mv-sel" data-decade><option value="">Any</option>${S.decades.map(d => `<option value="${d}">${d}s</option>`).join('')}</select></label>
+          <label class="mv-sortl mv-sortl2">Sort <select class="mv-sel" data-sort>${S.sorts.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         </div>
         <div class="mv-chips" role="listbox" aria-label="Genres"><button role="option" data-genre="" class="${genre ? '' : 'on'}" aria-selected="${!genre}">All genres</button><span class="mv-dim">Loading genres…</span></div>
         <div class="mv-grid"></div><div class="mv-more"></div>${credit()}</div>`;
       const chips = main.querySelector('.mv-chips'), sel = main.querySelector('[data-sort]'), dec = main.querySelector('[data-decade]'), grid = main.querySelector('.mv-grid');
       sel.value = sort; dec.value = String(decade);
-      api('/genres').then(b => {
+      api(S.genres).then(b => {
         chips.querySelector('.mv-dim')?.remove();
         chips.insertAdjacentHTML('beforeend', b.data.map(g => `<button role="option" data-genre="${esc(g.slug)}" aria-selected="${g.slug === genre}" class="${g.slug === genre ? 'on' : ''}">${esc(g.name)}</button>`).join(''));
       }).catch(e => { if (e.name !== 'AbortError') chips.querySelector('.mv-dim').textContent = 'Couldn’t load genres.'; });
-      const go = o => show({ name: 'browse', genre, sort: sel.value, decade: dec.value, ...o }, true);
+      const go = o => show({ name: 'browse', src, genre, sort: sel.value, decade: dec.value, ...o }, true);
+      main.querySelector('.mv-seg').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b && b.dataset.src !== src) show({ name: 'browse', src: b.dataset.src }, true); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-genre]'); if (b) go({ genre: b.dataset.genre }); });
       sel.addEventListener('change', () => go({ sort: sel.value }));
       dec.addEventListener('change', () => go({ decade: dec.value }));
       const qs = [genre && `genre=${encodeURIComponent(genre)}`, decade && `decade=${decade}`, `sort=${sort}`].filter(Boolean).join('&');
-      paged(grid, main.querySelector('.mv-more'), p => `/browse?${qs}&page=${p}`, 'No films match these filters.');
+      paged(grid, main.querySelector('.mv-more'), p => `${S.list}?${qs}&page=${p}`, 'No films match these filters.');
     }
     // A grid with "Load more" that keeps going until the last page. Films already shown aren't repeated.
     function paged(grid, more, pathFor, empty = 'No movies found.', { onFirst } = {}) {
@@ -304,16 +329,26 @@ export function init(host) {
       next();
     }
 
-    /* ----- Search (the box is in the top bar) ----- */
+    /* ----- Search (the box is in the top bar): modern films first, then classics ----- */
     function search(v) {
-      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Search</h1><p class="mv-sq"></p></header><div class="mv-grid"></div><div class="mv-more"></div>${credit()}</div>`;
-      const q = (v.q || '').trim(), grid = main.querySelector('.mv-grid'), sq = main.querySelector('.mv-sq');
+      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Search</h1><p class="mv-sq"></p></header>
+        <section class="mv-sres" data-s="modern"><h2 class="mv-sh">Modern movies</h2><div class="mv-grid"></div><div class="mv-more"></div></section>
+        <section class="mv-sres" data-s="classic"><h2 class="mv-sh">Classics</h2><div class="mv-grid"></div><div class="mv-more"></div></section>${credit()}</div>`;
+      const q = (v.q || '').trim(), sq = main.querySelector('.mv-sq');
+      const [mS, cS] = ['modern', 'classic'].map(k => main.querySelector(`[data-s="${k}"]`));
       if (document.activeElement !== qIn) qIn.value = q;
       sq.textContent = q ? `Results for “${q}”` : '';
-      if (q.length < 2) { grid.innerHTML = `<p class="mv-dim mv-wide">${q ? 'Keep typing…' : 'Type at least two letters of a title.'}</p>`; return; }
-      paged(grid, main.querySelector('.mv-more'), p => `/search?q=${encodeURIComponent(q.toLowerCase())}&page=${p}`,
-        `No free films match “${q}”. Only public-domain films are in the library, so recent and studio-owned films won’t be here.`,
-        { onFirst: b => { if (b.meta?.matched === 'text' && b.data.length) sq.textContent = `No titles match “${q}”. Films that mention it:`; } });
+      if (q.length < 2) { cS.remove(); mS.querySelector('.mv-sh').remove(); mS.querySelector('.mv-grid').innerHTML = `<p class="mv-dim mv-wide">${q ? 'Keep typing…' : 'Type at least two letters of a title.'}</p>`; return; }
+      const enc = encodeURIComponent(q.toLowerCase());
+      let empty = 0;
+      const none = () => { if (++empty === 2) sq.textContent = `Nothing matches “${q}”. Only films that are free to watch are here, so many studio films aren’t.`; };
+      paged(mS.querySelector('.mv-grid'), mS.querySelector('.mv-more'), p => `/modern/search?q=${enc}&page=${p}`, '',
+        { onFirst: b => { if (!b.data.length) { mS.hidden = true; none(); } } });
+      paged(cS.querySelector('.mv-grid'), cS.querySelector('.mv-more'), p => `/search?q=${enc}&page=${p}`, '',
+        { onFirst: b => {
+          if (!b.data.length) { cS.hidden = true; none(); return; }
+          if (b.meta?.matched === 'text') cS.querySelector('.mv-sh').textContent = `Classics that mention “${q}”`;
+        } });
     }
     let qt = null;
     qIn.addEventListener('input', () => {
@@ -337,11 +372,11 @@ export function init(host) {
 
     /* ----- About ----- */
     function about() {
-      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>About Nimbus Movies</h1><p>Thousands of classic movies, free to watch right here. No account, no ads, no payment.</p></header>
+      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>About Nimbus Movies</h1><p>Modern movies and classics, free to watch right here. No account and no payment.</p></header>
         <div class="mv-about">
-          <div class="mv-credit-box"><h3>Where the films come from</h3><p>Every film is a feature from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive’s Feature Films collection</a> that is marked <b>public domain</b> there and was released in 1977 or earlier. Public-domain films belong to everyone, so anyone may watch and share them. Each film’s status is checked again before it plays.</p></div>
-          <div class="mv-credit-box"><h3>How they play</h3><p>The player streams the Internet Archive’s own copy of the film from archive.org. Nimbus Movies doesn’t host or copy films, and never uses unofficial streams.</p></div>
-          <div class="mv-credit-box"><h3>What you won’t find</h3><p>Recent or studio-owned films, rentals, purchases and subscriptions. If a film isn’t genuinely free, it isn’t listed.</p></div>
+          <div class="mv-credit-box"><h3>Modern movies</h3><p>Films that their studios and distributors (such as Hallmark, Lionsgate, FilmRise, Gravitas and Magnolia) have posted in full, for free, on their own official YouTube channels. They play in YouTube’s player inside Nimbus, and YouTube may show ads. Before a film plays, Nimbus checks with YouTube that it’s still up and still allowed to play here. Details such as cast and director come from <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>.</p></div>
+          <div class="mv-credit-box"><h3>Classics</h3><p>Feature films from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive’s Feature Films collection</a> that are marked <b>public domain</b> there and were released in 1977 or earlier. They stream from the Archive’s own copy, with no ads.</p></div>
+          <div class="mv-credit-box"><h3>What you won’t find</h3><p>Films still in theaters, rentals, purchases, subscriptions and unofficial uploads. Brand-new blockbusters aren’t free anywhere legitimate, so they aren’t here. Nimbus Movies doesn’t host or copy any film.</p></div>
           <p class="mv-dim">Your list and where you stopped watching stay in this browser.</p>
           <p><a href="/movies-api/" target="_blank" rel="noopener">API documentation</a> · <a href="/movies-api/status" target="_blank" rel="noopener">API status</a></p>
         </div></div>`;
@@ -357,10 +392,15 @@ export function init(host) {
       });
     }
     function renderMovie(m) {
-      const art = archiveUrl(m.artwork), frame = thumb(m.id), canPlay = m.availability?.playable;
+      const yt = isYT(m.id), art = yt ? null : archiveUrl(m.artwork), frame = yt ? big(m) : thumb(m.id), canPlay = m.availability?.playable;
       const p = prog.get(m.id), arch = archiveUrl(m.archive_url) || 'https://archive.org/';
       const credits = [['Directed by', m.directors], ['With', m.cast]].filter(([, v]) => v && v.length);
       const facts = [m.year, hm(m.runtime), m.color, m.sound, m.language].filter(Boolean).map(esc);
+      if (m.certification) facts.splice(1, 0, `<span class="mv-cert">${esc(m.certification)}</span>`);
+      const ytLink = u => { try { const x = new URL(u); return x.protocol === 'https:' && /^(www\.)?(youtube\.com|wikidata\.org)$/.test(x.hostname) ? x.href : null; } catch { return null; } };
+      const source = yt
+        ? `Free with ads · posted in full by <a href="${esc(ytLink(m.channel_url) || 'https://www.youtube.com/')}" target="_blank" rel="noopener">${esc(m.channel?.name || 'the studio')}</a>${m.channel?.owner && m.channel.owner !== m.channel.name ? ` (${esc(m.channel.owner)})` : ''} on YouTube${ytLink(m.wikidata_url) ? ` · details from <a href="${esc(ytLink(m.wikidata_url))}" target="_blank" rel="noopener">Wikidata</a>` : ''}`
+        : `${esc(m.license_name || 'Public domain')}${m.playback?.multi_part ? ` · in ${m.playback.sources.length} parts` : ''} · streams from the <a href="${esc(arch)}" target="_blank" rel="noopener">Internet Archive</a>`;
       let primary;
       if (canPlay) primary = `<button class="mv-btn xl" data-play>${ICON.play}${p ? `Resume <small>${p.parts > 1 ? `part ${p.part + 1} · ` : ''}${clock(p.t)}</small>` : 'Watch now'}</button>${p ? '<button class="mv-btn xl ghost" data-restart>Start over</button>' : ''}`;
       else primary = `<span class="mv-pill none">${esc(m.availability?.label || 'Not playable right now')}</span>`;
@@ -368,17 +408,17 @@ export function init(host) {
         <div class="mv-dhero">
           <img class="mv-dbg" src="${frame}" alt="" decoding="async"><div class="mv-dshade"></div>
           <div class="mv-dhero-in">
-            <div class="mv-hp${art ? ' art' : ''}"><span class="mv-poster">${art ? `<img src="${esc(art)}" alt="Artwork for ${esc(m.title)}" decoding="async">` : `<img src="${frame}" alt="" decoding="async">`}</span></div>
+            <div class="mv-hp${art ? ' art' : ''}${yt ? ' hd' : ''}"><span class="mv-poster">${art ? `<img src="${esc(art)}" alt="Artwork for ${esc(m.title)}" decoding="async">` : `<img src="${frame}" alt="" decoding="async">`}</span></div>
             <div class="mv-hi">
               <button class="mv-back" data-back>${ICON.back}Back</button>
               <h1>${esc(m.title)}</h1>
               <p class="mv-facts">${facts.join('<i>·</i>')}</p>
-              <p class="mv-avail">${canPlay ? `<span class="mv-pill free">${ICON.play}Free · Plays in Nimbus</span>` : ''}${(m.genres || []).map(g => `<span class="mv-tag">${esc(g)}</span>`).join('')}</p>
+              <p class="mv-avail">${canPlay ? `<span class="mv-pill free">${ICON.play}${yt ? 'Free with ads · Plays in Nimbus' : 'Free · Plays in Nimbus'}</span>` : ''}${(m.genres || []).map(g => `<span class="mv-tag">${esc(g)}</span>`).join('')}</p>
               <div class="mv-desc mv-clamp">${esc(m.description || 'No description yet.').split(/\n+/).map(t => `<p>${t}</p>`).join('')}</div>
               ${(m.description || '').length > 420 ? '<button class="mv-link" data-moredesc>Read more</button>' : ''}
               ${credits.map(([k, v]) => `<p class="mv-dir"><span>${k}</span> ${esc(v.slice(0, 8).join(', '))}</p>`).join('')}
               <div class="mv-acts">${primary}<button class="mv-btn xl ghost mv-wlb" data-wl="${esc(m.id)}"></button></div>
-              <p class="mv-lic">${esc(m.license_name || 'Public domain')}${m.playback?.multi_part ? ` · in ${m.playback.sources.length} parts` : ''} · streams from the <a href="${esc(arch)}" target="_blank" rel="noopener">Internet Archive</a></p>
+              <p class="mv-lic">${source}</p>
             </div>
           </div>
         </div>
@@ -408,6 +448,20 @@ export function init(host) {
     }
 
     /* ---------------- the player ---------------- */
+    // YouTube's IFrame Player API, loaded once from youtube.com the first time a modern film plays.
+    let ytP = null;
+    function ytApi() {
+      if (window.YT?.Player) return Promise.resolve(window.YT);
+      return ytP ||= new Promise((res, rej) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { try { prev?.(); } catch {} res(window.YT); };
+        const sc = document.createElement('script');
+        sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true;
+        sc.onerror = () => { ytP = null; sc.remove(); rej(new Error('YouTube player API unavailable')); };
+        document.head.append(sc);
+        setTimeout(() => { if (!window.YT?.Player) { ytP = null; rej(new Error('YouTube player API timed out')); } }, 12000);
+      });
+    }
     // Plays the Internet Archive's own MP4 files, after the API has re-checked that the film is public domain.
     // Single films offer a choice of quality; films uploaded in parts play their parts one after another.
     function openPlayer(o) {
@@ -439,11 +493,12 @@ export function init(host) {
         if (!quiet && ((view?.name === 'movie' && view.id === m.id) || view?.name === 'home')) { const s = main.scrollTop; show(view, true); requestAnimationFrame(() => { main.scrollTop = s; }); }
       };
       player = { close };
-      pl.querySelector('[data-plclose]').addEventListener('click', () => close());
-      pl.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement) { e.stopPropagation(); close(); } });
+      pl.querySelector('[data-plclose]').addEventListener('click', () => player?.close());
+      pl.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement) { e.stopPropagation(); player?.close(); } });
       const wake = () => { pl.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => { if (video && !video.paused) pl.classList.add('idle'); }, 2800); };
       pl.addEventListener('pointermove', wake, { signal: ac.signal });
       requestAnimationFrame(() => pl.focus());
+      if (isYT(m.id)) { playYouTube(); return; }
 
       api(`/play/${encodeURIComponent(m.id)}`, { signal: ac.signal }).then(b => {
         if (closed) return;
@@ -491,6 +546,47 @@ export function init(host) {
         stage.innerHTML = `<div class="mv-pl-err">${errorBox(e)}</div>`;
         sub.textContent = 'Couldn’t start this film';
       });
+      // Modern films: YouTube's own embedded player (privacy-enhanced youtube-nocookie.com), after the API has
+      // checked with YouTube that the studio's video is still up and may be embedded. Progress is read from the
+      // IFrame Player API so Resume and Continue watching work.
+      function playYouTube() {
+        let yp = null, tick = null;
+        player.close = (orig => quiet => { clearInterval(tick); if (yp) { try { const t = yp.getCurrentTime(), d = yp.getDuration(); if (d) prog.set(m, t, d); } catch {} try { yp.destroy(); } catch {} } orig(quiet); })(close);
+        api(`/play/${encodeURIComponent(m.id)}`, { signal: ac.signal }).then(async b => {
+          if (closed) return;
+          const d = b.data;
+          if (!/^[A-Za-z0-9_-]{11}$/.test(d.video || '')) throw new ApiError('This film can’t be played right now.', 'not_playable', 404);
+          const watch = `https://www.youtube.com/watch?v=${d.video}`;
+          sub.innerHTML = `Free with ads · ${esc(d.channel?.name || 'YouTube')}${d.duration ? ` · ${esc(hm(Math.round(d.duration / 60)))}` : ''}`;
+          const at = o.resume && o.resume > 15 ? Math.floor(o.resume) : 0;
+          stage.innerHTML = '<div class="mv-yt" id="mv-yt-' + d.video + '"></div>';
+          const fallback = () => { stage.innerHTML = `<iframe class="mv-yt" src="https://www.youtube-nocookie.com/embed/${d.video}?autoplay=1&rel=0&playsinline=1${at ? `&start=${at}` : ''}" title="${esc(m.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`; };
+          let YTApi;
+          try { YTApi = await ytApi(); } catch { if (!closed) fallback(); return; }
+          if (closed) return;
+          yp = new YTApi.Player(stage.firstElementChild, {
+            host: 'https://www.youtube-nocookie.com', videoId: d.video, width: '100%', height: '100%',
+            playerVars: { autoplay: 1, rel: 0, playsinline: 1, iv_load_policy: 3, start: at, origin: location.origin },
+            events: {
+              onReady: e => { e.target.getIframe().setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen'); e.target.playVideo(); },
+              onStateChange: e => { if (e.data === 0) { clearInterval(tick); prog.remove(m.id); } },
+              // 2 bad id, 5 HTML5 error, 100 removed or private, 101/150 embedding not allowed, 153 missing referrer.
+              onError: e => {
+                clearInterval(tick);
+                const why = e.data === 100 ? 'This film has been taken down from YouTube.' : e.data === 101 || e.data === 150 ? 'The studio doesn’t allow this film to play outside YouTube right now.' : 'YouTube couldn’t play this film here.';
+                stage.innerHTML = `<div class="mv-pl-err"><div class="mv-err" role="alert"><b>Can’t play this film here</b><p>${esc(why)}</p><a class="mv-btn sm" href="${watch}" target="_blank" rel="noopener">${ICON.ext}Open on YouTube</a></div></div>`;
+              },
+            },
+          });
+          stage.firstElementChild?.setAttribute?.('title', m.title);
+          if (at) msg(`Resuming at ${clock(at)}`, { act: 'Start over', fn: () => { try { yp.seekTo(0, true); yp.playVideo(); } catch {} } }, 6000);
+          tick = setInterval(() => { try { const t = yp.getCurrentTime(), dd = yp.getDuration(); if (dd && yp.getPlayerState() === 1) prog.set(m, t, dd); } catch {} }, 5000);
+        }).catch(e => {
+          if (e.name === 'AbortError' || closed) return;
+          stage.innerHTML = `<div class="mv-pl-err">${errorBox(e)}</div>`;
+          sub.textContent = 'Couldn’t start this film';
+        });
+      }
       function msg(text, action, ms) {
         const el = pl.querySelector('.mv-pl-msg');
         el.innerHTML = `<span>${esc(text)}</span>${action ? `<button class="mv-btn sm ghost">${esc(action.act)}</button>` : ''}`;
@@ -842,6 +938,16 @@ function injectCSS() {
  .mv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mv-dhero-in{grid-template-columns:1fr}.mv-hp{width:min(260px,100%)}
 }
+/* modern films */
+.mv-hp.hd .mv-poster{aspect-ratio:16/9}
+.mv-slide-frame.hd{aspect-ratio:16/9}
+.mv-cm .mv-cert{font-size:10.5px;line-height:15px;padding:0 4px;color:var(--mu)}
+.mv-sres{margin:0 0 30px}.mv-sres[hidden]{display:none}
+.mv-sh{margin:0 0 12px;font-size:19px;font-weight:700;letter-spacing:-.015em}
+.mv-sortl2{margin-left:0}
+.mv-pl-err .mv-btn{display:inline-flex}
+div.mv-yt{background:#000}
+.mv-pl-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media (prefers-reduced-motion:reduce){.mv-app *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `;
   document.head.appendChild(s);

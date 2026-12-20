@@ -56,8 +56,11 @@
     $('#checks').innerHTML = h.status !== 'operational' ? row('Nimbus Movies API', 'down', esc(h.message || 'No answer')) : [
       row('API', 'ok', `v${esc(h.version)}`),
       row(`Film source: ${esc(h.provider)}`, 'ok', `answered in ${h.latency_ms} ms`),
-      row('Free library', 'ok', `${Number(h.library_size).toLocaleString()} public-domain films`),
-    ].join('');
+      row('Classics library', 'ok', `${Number(h.library_size).toLocaleString()} public-domain films`),
+      h.modern && (h.modern.films
+        ? row('Modern library', 'ok', `${Number(h.modern.films).toLocaleString()} films from ${h.modern.channels} studio channels${h.modern.updated ? `, updated ${esc(new Date(h.modern.updated).toLocaleDateString())}` : ''}`)
+        : row('Modern library', 'down', 'Catalog unavailable')),
+    ].filter(Boolean).join('');
     $('#h-time').textContent = 'Checked ' + new Date().toLocaleTimeString();
     btn.disabled = false;
     clearTimeout(timer);

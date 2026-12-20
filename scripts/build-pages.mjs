@@ -21,7 +21,7 @@
  *   /sw.js, /scramjet/, /controller/, /libcurl/   <- Scramjet client files from node_modules
  *   /seraph/storage/ruffle/          <- Ruffle (Flash emulator) from node_modules/@ruffle-rs/ruffle;
  *                                       Truffled Flash games load it from this path
- *   _headers, _redirects, _routes.json, 404.html, _worker.js/  <- Cloudflare Pages config (cloudflare/; _worker.js/ = _worker.js + movies-api.js)
+ *   _headers, _redirects, _routes.json, 404.html, _worker.js/  <- Cloudflare Pages config (cloudflare/; _worker.js/ = _worker.js + movies-api.js + modern-movies.js)
  *
  * Everything else (the /p/ proxy, /nimbus-proxy/*, the /wisp/ WebSocket) is forwarded to the
  * Render backend by dist/_worker.js (from cloudflare/_worker.js). Source files are only read, never modified.
@@ -212,7 +212,14 @@ copyFile(path.join(ROOT, 'desktop.html'), path.join(OUT, 'desktop.html'));
 // New Tab page: Nimbus Math module, site icons and the web app manifest.
 copyTree(path.join(ROOT, 'public/ntp'), '/ntp/');
 copyTree(path.join(ROOT, 'public/social'), '/social/');
-copyTree(path.join(ROOT, 'public/movies'), '/movies/');          // Nimbus Movies app (loaded on demand)
+// Nimbus Movies "Modern" catalog: refreshed from the official studio channels when the build has a
+// YOUTUBE_API_KEY (Cloudflare Pages -> Settings -> Variables). Without one, or if YouTube fails,
+// the committed public/movies/modern-catalog.json is deployed as it is.
+if (process.env.YOUTUBE_API_KEY && !REPORT_ONLY) {
+  try { const { syncModernMovies } = await import('./sync-modern-movies.mjs'); await syncModernMovies(); }
+  catch (e) { console.warn(`Modern movie catalog not refreshed (${e.message}); deploying the committed one.`); }
+}
+copyTree(path.join(ROOT, 'public/movies'), '/movies/');          // Nimbus Movies app and modern catalog (loaded on demand)
 copyTree(path.join(ROOT, 'public/movies-api'), '/movies-api/');  // Nimbus Movies API docs and status page
 const ROOT_FILES = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'math-icon.ico', 'math-icon.svg', 'math-icon-180.png', 'math-icon-192.png', 'math-icon-512.png', 'site.webmanifest'];
 for (const f of ROOT_FILES) {
@@ -275,7 +282,7 @@ for (const f of ['_headers', '_redirects', '404.html']) { fs.copyFileSync(path.j
 // The Pages worker is a directory (dist/_worker.js/index.js + its modules) so it can import the movies API.
 fs.mkdirSync(path.join(OUT, '_worker.js'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'cloudflare', '_worker.js'), path.join(OUT, '_worker.js', 'index.js'));
-fs.copyFileSync(path.join(ROOT, 'cloudflare', 'movies-api.js'), path.join(OUT, '_worker.js', 'movies-api.js'));
+for (const f of ['movies-api.js', 'modern-movies.js']) fs.copyFileSync(path.join(ROOT, 'cloudflare', f), path.join(OUT, '_worker.js', f));
 const baseRules = fs.readFileSync(path.join(OUT, '_headers'), 'utf8').split(/\r?\n/).filter(l => l.startsWith('/')).length;
 if (baseRules + typeFixes.length > MAX_HEADER_RULES) fail(`_headers would have ${baseRules + typeFixes.length} rules; Cloudflare Pages allows ${MAX_HEADER_RULES}.`);
 if (typeFixes.length) {

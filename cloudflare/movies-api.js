@@ -2,7 +2,11 @@
  * Nimbus Movies API (/api/movies/*): a free-to-watch movie catalog. Runs inside the Pages worker
  * (dist/_worker.js/), so it deploys with the site and needs no separate Worker, database or secret.
  *
- * Source: the Internet Archive (archive.org), and nothing else. No TMDB, no Nepu, no scraping.
+ * Two free sources, no TMDB, no Nepu, no scraping:
+ *   Classics  the Internet Archive (archive.org), below
+ *   Modern    full films posted by studios on their official YouTube channels (cloudflare/modern-movies.js)
+ *
+ * Classics: the Internet Archive (archive.org).
  *   Catalog   archive.org advanced search over the Feature Films collection
  *   Details   archive.org metadata API
  *   Posters   archive.org item thumbnails (archive.org/services/img/{id})
@@ -19,8 +23,10 @@
  * Cached in Cloudflare's edge cache (Cache API) per endpoint; browsers may reuse responses for 5 minutes.
  */
 
+import { modernRoute, modernHealth } from './modern-movies.js';
+
 const IA = 'https://archive.org';
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const PER_PAGE = 30;
 const MAX_PAGES = 100;
 const LATEST_YEAR = 1977;
@@ -374,7 +380,7 @@ export function toVtt(text, format) {
 /* ---------------- routing ---------------- */
 const INDEX = {
   name: 'Nimbus Movies API', version: VERSION,
-  description: 'Free-to-watch films (public domain) from the Internet Archive.',
+  description: 'Free-to-watch films: public-domain classics from the Internet Archive, and modern films posted in full by their studios on YouTube.',
   endpoints: {
     'GET /api/movies/trending?page=': 'Most watched this week',
     'GET /api/movies/popular?page=': 'Most watched of all time',
@@ -386,19 +392,27 @@ const INDEX = {
     'GET /api/movies/movie/{id}': 'Details, playback and related films',
     'GET /api/movies/play/{id}': 'Playable MP4s and subtitles of one film',
     'GET /api/movies/play/{id}/subtitles/{n}': 'One subtitle track as WebVTT',
+    'GET /api/movies/modern?sort=&genre=&decade=&page=': 'Modern films; sort popular, newest, oldest, added, title, longest, shortest',
+    'GET /api/movies/modern/genres': 'Genres of the modern films',
+    'GET /api/movies/modern/channels': 'The official studio channels modern films come from',
+    'GET /api/movies/modern/search?q=&page=': 'Search modern films by title, cast and director',
+    'GET /api/movies/movie/yt-{videoId}': 'Details of a modern film (checked with YouTube first)',
+    'GET /api/movies/play/yt-{videoId}': 'The YouTube video to play (checked with YouTube first)',
     'GET /api/movies/health': 'Status',
   },
 };
 
-async function route(url) {
+async function route(url, env) {
   const parts = url.pathname.replace(/^\/api\/movies\/?/, '').split('/').filter(Boolean);
   const [a, b, c, d] = parts;
   const page = () => intParam(url, 'page', { min: 1, max: MAX_PAGES, def: 1 });
   if (!a) return { ttl: 3600, body: ok(INDEX) };
+  const modern = await modernRoute(parts, url, { env, fail, intParam, searchText });
+  if (modern) return modern;
   if (a === 'health' && !b) {
     const t = Date.now();
-    const r = await search(CATALOG, { rows: 0 });
-    return { ttl: TTL.health, body: ok({ status: 'operational', provider: 'Internet Archive', library_size: r.numFound || 0, latency_ms: Date.now() - t, version: VERSION }) };
+    const [r, m] = await Promise.all([search(CATALOG, { rows: 0 }), modernHealth(env, url.origin)]);
+    return { ttl: TTL.health, body: ok({ status: 'operational', provider: 'Internet Archive', library_size: r.numFound || 0, latency_ms: Date.now() - t, version: VERSION, modern: m }) };
   }
   if (a === 'genres' && !b) return { ttl: TTL.genres, body: ok(GENRES.map(g => ({ slug: g.slug, name: g.name }))) };
   if (['trending', 'popular', 'latest', 'top'].includes(a) && !b) {
@@ -445,13 +459,13 @@ export async function handleMovies(request, env, ctx) {
   const edge = typeof caches !== 'undefined' ? caches.default : null;
   // Only the parameters each endpoint uses form the cache key, so junk parameters can't flood the cache.
   const keep = ['page', 'q', 'genre', 'decade', 'sort'].filter(k => url.searchParams.has(k)).map(k => `${k}=${encodeURIComponent(url.searchParams.get(k).toLowerCase())}`);
-  const key = new Request(`https://nimbus-movies.cache/v3${url.pathname}?${keep.join('&')}`);
+  const key = new Request(`https://nimbus-movies.cache/v4${url.pathname}?${keep.join('&')}`);
   if (edge && !url.pathname.endsWith('/health')) {
     const hit = await edge.match(key).catch(() => null);
     if (hit) { const h = new Headers(hit.headers); h.set('x-cache', 'HIT'); h.set('cache-control', `public, max-age=${BROWSER_TTL}`); h.delete('cdn-cache-control'); return new Response(hit.body, { status: hit.status, headers: h }); }
   }
   try {
-    const { ttl, body } = await route(url);
+    const { ttl, body } = await route(url, env);
     const res = json(body, 200, { 'cache-control': `public, max-age=${Math.min(ttl, BROWSER_TTL)}`, 'x-cache': 'MISS' });
     if (edge && ttl > 60) {
       const copy = new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': `public, max-age=${Math.min(ttl, BROWSER_TTL)}`, 'cdn-cache-control': `max-age=${ttl}` } });
