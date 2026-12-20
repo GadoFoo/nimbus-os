@@ -21,7 +21,7 @@
  *   /sw.js, /scramjet/, /controller/, /libcurl/   <- Scramjet client files from node_modules
  *   /seraph/storage/ruffle/          <- Ruffle (Flash emulator) from node_modules/@ruffle-rs/ruffle;
  *                                       Truffled Flash games load it from this path
- *   _headers, _redirects, _routes.json, 404.html, _worker.js  <- Cloudflare Pages config (cloudflare/)
+ *   _headers, _redirects, _routes.json, 404.html, _worker.js/  <- Cloudflare Pages config (cloudflare/; _worker.js/ = _worker.js + movies-api.js)
  *
  * Everything else (the /p/ proxy, /nimbus-proxy/*, the /wisp/ WebSocket) is forwarded to the
  * Render backend by dist/_worker.js (from cloudflare/_worker.js). Source files are only read, never modified.
@@ -271,7 +271,11 @@ for (const g of included) {
 }
 
 // Cloudflare Pages config files.
-for (const f of ['_headers', '_redirects', '404.html', '_worker.js']) { fs.copyFileSync(path.join(ROOT, 'cloudflare', f), path.join(OUT, f)); }
+for (const f of ['_headers', '_redirects', '404.html']) { fs.copyFileSync(path.join(ROOT, 'cloudflare', f), path.join(OUT, f)); }
+// The Pages worker is a directory (dist/_worker.js/index.js + its modules) so it can import the movies API.
+fs.mkdirSync(path.join(OUT, '_worker.js'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'cloudflare', '_worker.js'), path.join(OUT, '_worker.js', 'index.js'));
+fs.copyFileSync(path.join(ROOT, 'cloudflare', 'movies-api.js'), path.join(OUT, '_worker.js', 'movies-api.js'));
 const baseRules = fs.readFileSync(path.join(OUT, '_headers'), 'utf8').split(/\r?\n/).filter(l => l.startsWith('/')).length;
 if (baseRules + typeFixes.length > MAX_HEADER_RULES) fail(`_headers would have ${baseRules + typeFixes.length} rules; Cloudflare Pages allows ${MAX_HEADER_RULES}.`);
 if (typeFixes.length) {

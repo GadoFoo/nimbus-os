@@ -33,7 +33,7 @@
       const text = await r.text();
       let body = text;
       try { body = JSON.stringify(JSON.parse(text), null, 2); } catch {}
-      out.textContent = `HTTP ${r.status} · ${Math.round(performance.now() - t)} ms · cache: ${r.headers.get('x-nimbus-cache') || '—'}\n\n${body}`;
+      out.textContent = `HTTP ${r.status} · ${Math.round(performance.now() - t)} ms · cache: ${r.headers.get('x-cache') || '—'}\n\n${body}`;
     } catch { out.textContent = 'The request failed. Check your connection.'; }
   });
 
@@ -42,10 +42,7 @@
   if (!hero) return;
   const SUB = {
     operational: 'All systems are working.',
-    degraded: 'The movie data provider isn’t answering. Movies already cached are still served.',
-    not_configured: 'The API is running, but its movie data provider hasn’t been set up yet.',
-    down: 'The API’s database isn’t available.',
-    error: 'The Nimbus Movies API didn’t answer. It may not be deployed yet.',
+    error: 'The Nimbus Movies API or the Internet Archive didn’t answer. Films already cached may still load.',
   };
   const row = (name, s, right) => `<div class="st" data-s="${s}"><i></i><b>${name}</b><span>${right}</span></div>`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -56,13 +53,10 @@
     hero.dataset.s = h.status;
     $('#h-title').textContent = LABEL[h.status] || h.status;
     $('#h-sub').textContent = SUB[h.status] || h.message || '';
-    const c = h.checks;
-    $('#checks').innerHTML = !c ? row('Nimbus Movies API', 'down', esc(h.message || 'No answer')) : [
-      row('API', 'ok', `v${esc(h.version)} · answered in ${h.response_ms} ms`),
-      row('Database (D1)', c.database.status, c.database.status === 'ok' ? `${c.database.cached_entries} cached entries` : esc(c.database.message || 'Unavailable')),
-      row('Edge cache', c.cache.status, c.cache.status === 'ok' ? 'Working' : 'Unavailable'),
-      ...c.providers.map(p => row(`Data provider: ${esc(p.name)}`, p.status, p.status === 'ok' ? `${p.latency_ms} ms` : p.status === 'not_configured' ? 'No API key set' : esc(p.message || 'Down'))),
-      ...(c.playback ? [row(`Free films: ${esc(c.playback.name)}`, c.playback.status, c.playback.status === 'ok' ? `${c.playback.latency_ms} ms` : 'Unreachable: free films can’t play right now')] : []),
+    $('#checks').innerHTML = h.status !== 'operational' ? row('Nimbus Movies API', 'down', esc(h.message || 'No answer')) : [
+      row('API', 'ok', `v${esc(h.version)}`),
+      row(`Film source: ${esc(h.provider)}`, 'ok', `answered in ${h.latency_ms} ms`),
+      row('Free library', 'ok', `${Number(h.library_size).toLocaleString()} public-domain films`),
     ].join('');
     $('#h-time').textContent = 'Checked ' + new Date().toLocaleTimeString();
     btn.disabled = false;
