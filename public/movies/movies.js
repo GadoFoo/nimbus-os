@@ -1,21 +1,17 @@
 /*
- * Nimbus Movies: the desktop app for discovering and watching movies. Loaded by desktop.html only when opened.
+ * Nimbus Movies: free movies you can watch right here. Loaded by desktop.html only when opened.
  *
- * Every request goes to the Nimbus Movies API on this site (/api/movies, the "nimbus-movies" Worker), never to a
- * movie provider directly, so no provider key exists in the browser. Responses are kept in memory for the session.
+ * Every film comes from the Nimbus Movies API on this site (/api/movies, cloudflare/movies-api.js), whose only
+ * source is the Internet Archive: public-domain feature films, released in 1977 or earlier, that the Archive
+ * hosts and lets anyone stream. Every film listed is free and plays in the built-in player, which streams the
+ * Archive's own MP4 files from archive.org. No account, no ads, no payment, no TMDB, no third-party streams.
  *
- * What plays here: only openly licensed films (public domain / Creative Commons) from the Internet Archive, streamed
- * from archive.org, and official trailers through YouTube's own embedded player. Everything else shows its real
- * availability (free with ads, subscription, rent or buy, or unavailable) and Watch opens the official service.
- *
- * Stored in this browser: the watchlist ("nimbus.movies.watchlist") and playback positions ("nimbus.movies.progress").
+ * Stored in this browser: the watchlist ("nimbus.movies.watchlist.v2") and where you stopped ("nimbus.movies.progress.v2").
  */
 const API = '/api/movies';
-const WL_KEY = 'nimbus.movies.watchlist';
-const PROG_KEY = 'nimbus.movies.progress';
-const TMDB_LOGO = 'https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg';
+const WL_KEY = 'nimbus.movies.watchlist.v2';
+const PROG_KEY = 'nimbus.movies.progress.v2';
 const IDENT = /^[A-Za-z0-9][\w.-]{2,99}$/;
-const YT_KEY = /^[\w-]{11}$/;
 
 export function init(host) {
   const { esc } = host;
@@ -34,15 +30,12 @@ export function init(host) {
       const b = await r.json().catch(() => null);
       if (!b) throw new ApiError('Nimbus Movies sent an unexpected answer. Try again.', 'bad_response', r.status);
       if (!b.success) throw new ApiError(b.error?.message || 'Something went wrong.', b.error?.code, r.status);
-      for (const m of Array.isArray(b.data) ? b.data : []) if (m && m.free?.playable) freeIds.set(m.id, m.free.identifier);
       return b;
     })();
     memo.set(path, p);
     p.catch(() => memo.delete(path));
     return p;
   }
-  const notSetUp = e => e && ['provider_not_configured', 'service_unavailable'].includes(e.code);
-  const freeIds = new Map();   // TMDB id -> Archive identifier, for films this app can play
 
   /* ---------------- local stores ---------------- */
   const subs = new Set();
@@ -51,25 +44,26 @@ export function init(host) {
     write(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} subs.forEach(f => f(key)); },
   });
   const wlS = store(WL_KEY, () => []), progS = store(PROG_KEY, () => ({}));
+  const slim = m => ({ id: m.id, title: m.title, year: m.year || null, genres: (m.genres || []).slice(0, 3), runtime: m.runtime || null });
   const wl = {
-    all() { const v = wlS.read(); return Array.isArray(v) ? v.filter(x => x && /^\d+$/.test(x.id)) : []; },
+    all() { const v = wlS.read(); return Array.isArray(v) ? v.filter(x => x && IDENT.test(x.id || '')) : []; },
     has(id) { return this.all().some(x => x.id === id); },
     toggle(m) {
       const list = this.all(), i = list.findIndex(x => x.id === m.id);
-      if (i >= 0) { list.splice(i, 1); wlS.write(list); toast(`Removed “${m.title}” from your watchlist`); return false; }
-      list.unshift({ id: m.id, title: m.title, release_year: m.release_year, poster_thumb: m.poster_thumb, rating: m.rating, genres: m.genres || [], added: Date.now() });
-      wlS.write(list); toast(`Added “${m.title}” to your watchlist`); return true;
+      if (i >= 0) { list.splice(i, 1); wlS.write(list); toast(`Removed “${m.title}” from My list`); return false; }
+      list.unshift({ ...slim(m), added: Date.now() });
+      wlS.write(list); toast(`Added “${m.title}” to My list`); return true;
     },
   };
-  // Where you stopped in each free film. Finished films (95%+) are forgotten.
+  // Where you stopped in each film (and which part, for films in several parts). Finished films are forgotten.
   const prog = {
     all() { const v = progS.read(); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; },
-    get(id) { const p = this.all()[id]; return p && IDENT.test(p.play_id || '') ? p : null; },
-    list() { return Object.values(this.all()).filter(p => p && /^\d+$/.test(p.id) && IDENT.test(p.play_id || '')).sort((a, b) => b.at - a.at).slice(0, 20); },
-    set(m, playId, t, d) {
+    get(id) { const p = this.all()[id]; return p && IDENT.test(p.id || '') ? p : null; },
+    list() { return Object.values(this.all()).filter(p => p && IDENT.test(p.id || '')).sort((a, b) => b.at - a.at).slice(0, 20); },
+    set(m, t, d, part = 0, parts = 1) {
       const all = this.all();
-      if (d && t / d > 0.95) delete all[m.id];
-      else if (t >= 15) all[m.id] = { id: m.id, title: m.title, release_year: m.release_year, poster_thumb: m.poster_thumb, rating: m.rating, play_id: playId, t: Math.floor(t), d: Math.floor(d || 0), at: Date.now() };
+      if (d && t / d > 0.95 && part >= parts - 1) delete all[m.id];
+      else if (t >= 15 || part > 0) all[m.id] = { ...slim(m), t: Math.floor(t), d: Math.floor(d || 0), part, parts, at: Date.now() };
       else return;
       const keep = Object.values(all).sort((a, b) => b.at - a.at).slice(0, 40);
       progS.write(Object.fromEntries(keep.map(p => [p.id, p])));
@@ -79,16 +73,12 @@ export function init(host) {
   addEventListener('storage', e => { if (e.key === WL_KEY || e.key === PROG_KEY) subs.forEach(f => f(e.key)); });
 
   /* ---------------- small helpers ---------------- */
-  const safeImg = u => (typeof u === 'string' && /^https:\/\/image\.tmdb\.org\/t\/p\/\w+\/[\w.-]+$/.test(u) ? u : null);
-  const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
-  const archiveUrl = u => { const s = safeUrl(u); return s && /^https:\/\/([a-z0-9-]+\.)*archive\.org\//.test(s) ? s : null; };
-  const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const year = m => m.release_year || '';
-  const stars = r => (r && r.count && r.average != null ? `<span class="mv-r" title="${r.count.toLocaleString()} votes">★ ${r.average.toFixed(1)}</span>` : '');
+  // Images and video only ever come from archive.org.
+  const thumb = id => (IDENT.test(id || '') ? `https://archive.org/services/img/${encodeURIComponent(id)}` : null);
+  const archiveUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' && /^([a-z0-9-]+\.)*archive\.org$/.test(x.hostname) ? x.href : null; } catch { return null; } };
+  const stars = r => (r && r.count && r.average ? `<span class="mv-r" title="${r.count.toLocaleString()} Archive review${r.count === 1 ? '' : 's'}">★ ${r.average.toFixed(1)}<small>/5</small></span>` : '');
   const hm = n => (n ? `${Math.floor(n / 60) ? Math.floor(n / 60) + 'h ' : ''}${n % 60}m` : '');
   const clock = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-  const regionName = r => { try { return new Intl.DisplayNames(undefined, { type: 'region' }).of(r) || r; } catch { return r; } };
-  const fmtDate = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return d; } };
   const ICON = {
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     list: '<svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
@@ -96,37 +86,28 @@ export function init(host) {
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     left: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     right: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
-    tv: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
     ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     play: '<svg viewBox="0 0 24 24" class="fill"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     cc: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     film: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
   };
-  const TYPE = { free: 'Free', free_with_ads: 'Free with ads', subscription: 'Subscription', rent: 'Rent', buy: 'Buy' };
-  // The availability label on details pages: one per status the API reports.
-  const AVAIL = {
-    free: ['free', 'Free'], free_with_ads: ['free', 'Free with ads'], subscription: ['sub', 'Subscription'],
-    rent_or_buy: ['rent', 'Rent or buy'], unavailable: ['none', 'Unavailable'],
-  };
 
-  function card(m, { wide } = {}) {
-    const img = safeImg(wide ? m.backdrop_thumb : m.poster_thumb), playable = m.free?.playable || freeIds.has(m.id) || IDENT.test(m.play_id || ''), p = prog.get(m.id);
-    return `<button class="mv-card${wide ? ' wide' : ''}" data-movie="${esc(m.id)}" title="${esc(m.title)}">
+  function card(m) {
+    const img = thumb(m.id), p = prog.get(m.id);
+    const pct = p && p.d ? Math.min(100, Math.round(((p.part || 0) + p.t / p.d) / (p.parts || 1) * 100)) : 0;
+    return `<button class="mv-card" data-movie="${esc(m.id)}" title="${esc(m.title)}">
       <span class="mv-poster">${img ? `<img src="${img}" alt="" loading="lazy" decoding="async">` : `<span class="mv-noimg">${esc(m.title)}</span>`}
-        ${playable ? `<span class="mv-badge" title="Free to watch in Nimbus Movies">${ICON.play}Free</span>` : ''}
-        ${p && p.d ? `<span class="mv-prog" title="Watched ${clock(p.t)} of ${clock(p.d)}"><i style="width:${Math.min(100, Math.round(p.t / p.d * 100))}%"></i></span>` : ''}
+        <span class="mv-badge" title="Free to watch in Nimbus Movies">${ICON.play}Free</span>
+        ${m.runtime ? `<span class="mv-len">${esc(hm(m.runtime))}</span>` : ''}
+        ${pct ? `<span class="mv-prog" title="Watched ${pct}%"><i style="width:${pct}%"></i></span>` : ''}
         <span class="mv-hov">${ICON.play}</span></span>
-      <span class="mv-ct">${esc(m.title)}</span><span class="mv-cm">${year(m)}${year(m) && stars(m.rating) ? ' · ' : ''}${stars(m.rating)}</span></button>`;
+      <span class="mv-ct">${esc(m.title)}</span><span class="mv-cm">${[m.year, (m.genres || [])[0] && esc(m.genres[0]), stars(m.rating)].filter(Boolean).join(' · ')}</span></button>`;
   }
   const skeleton = n => Array.from({ length: n }, () => '<span class="mv-card mv-sk"><span class="mv-poster"></span><span class="mv-ct"></span><span class="mv-cm"></span></span>').join('');
-  function errorBox(e, retry) {
-    const msg = notSetUp(e) ? 'Nimbus Movies isn’t set up on this server yet. The site owner needs to finish its setup.' : e.message;
-    return `<div class="mv-err" role="alert"><b>${notSetUp(e) ? 'Not available yet' : 'Couldn’t load this'}</b><p>${esc(msg)}</p>${retry && !notSetUp(e) ? '<button class="mv-btn sm" data-retry>Try again</button>' : ''}</div>`;
-  }
-  const credit = () => `<footer class="mv-foot"><img src="${TMDB_LOGO}" alt="TMDB" height="10" loading="lazy"> This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data by JustWatch. Free films from the Internet Archive.</footer>`;
+  const errorBox = (e, retry) => `<div class="mv-err" role="alert"><b>Couldn’t load this</b><p>${esc(e.message)}</p>${retry ? '<button class="mv-btn sm" data-retry>Try again</button>' : ''}</div>`;
+  const credit = () => `<footer class="mv-foot">Every film here is in the public domain and free to watch. Films, images and descriptions from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive</a>.</footer>`;
 
   /* ---------------- the app ---------------- */
   function open(body, win, arg) {
@@ -134,10 +115,10 @@ export function init(host) {
       <header class="mv-top">
         <button class="mv-logo" data-go="home" aria-label="Nimbus Movies home"><span class="mv-mark">${ICON.film}</span><b>Nimbus</b><span>Movies</span></button>
         <nav class="mv-tabs-top" aria-label="Nimbus Movies">
-          <button data-view="home">Home</button><button data-view="free">Free</button><button data-view="browse">Browse</button>
+          <button data-view="home">Home</button><button data-view="browse">Browse</button>
           <button data-view="watchlist">My list<em class="mv-count" hidden></em></button>
         </nav>
-        <form class="mv-q" role="search"><span>${ICON.search}</span><input type="search" maxlength="100" placeholder="Search movies" aria-label="Search movies" autocomplete="off" spellcheck="false"></form>
+        <form class="mv-q" role="search"><span>${ICON.search}</span><input type="search" maxlength="100" placeholder="Search free movies" aria-label="Search movies" autocomplete="off" spellcheck="false"></form>
         <button class="mv-ico" data-view="about" aria-label="About Nimbus Movies" title="About">${ICON.info}</button>
       </header>
       <main class="mv-main" tabindex="-1"></main>
@@ -166,16 +147,16 @@ export function init(host) {
       root.classList.toggle('mv-onhero', v.name === 'home' || v.name === 'movie');
       if (v.name !== 'search' && document.activeElement !== qIn) qIn.value = '';
       main.scrollTop = 0; top.classList.remove('solid');
-      ({ home, free, browse, search, watchlist, about, movie, list })[v.name](v, ctl.signal);
+      ({ home, browse, search, watchlist, about, movie, list })[v.name](v, ctl.signal);
     }
     function back() { const v = history.pop(); if (!v) return show({ name: 'home' }, true); const s = v.scroll; show(v, true); requestAnimationFrame(() => { main.scrollTop = s || 0; }); }
     const tab = name => { history = []; show(typeof name === 'string' ? { name } : name, true); };
 
     /* ----- carousels ----- */
+    const arrows = inner => `<div class="mv-car"><button class="mv-arr l" aria-label="Scroll left" tabindex="-1">${ICON.left}</button><div class="mv-strip">${inner}</div><button class="mv-arr r" aria-label="Scroll right" tabindex="-1">${ICON.right}</button></div>`;
     function row(k, title, { sub, more } = {}) {
       return `<section class="mv-row" data-row="${esc(k)}"><div class="mv-rh"><h2>${esc(title)}</h2>${sub ? `<span class="mv-rsub">${esc(sub)}</span>` : ''}
-        ${more ? `<button class="mv-seeall" data-more="${esc(k)}">See all${ICON.right}</button>` : ''}</div>
-        <div class="mv-car"><button class="mv-arr l" aria-label="Scroll left" tabindex="-1">${ICON.left}</button><div class="mv-strip">${skeleton(8)}</div><button class="mv-arr r" aria-label="Scroll right" tabindex="-1">${ICON.right}</button></div></section>`;
+        ${more ? `<button class="mv-seeall" data-more="${esc(k)}">See all${ICON.right}</button>` : ''}</div>${arrows(skeleton(8))}</section>`;
     }
     function wireCarousel(sec) {
       const strip = sec.querySelector('.mv-strip'), l = sec.querySelector('.mv-arr.l'), r = sec.querySelector('.mv-arr.r');
@@ -186,20 +167,17 @@ export function init(host) {
       new ResizeObserver(upd).observe(strip);
       return upd;
     }
-    function fillRow(sec, path, { filter, empty = 'Nothing here right now.', hideEmpty, onData } = {}) {
+    function fillRow(sec, path, { empty = 'Nothing here right now.' } = {}) {
       const el = sec.querySelector('.mv-strip'), upd = wireCarousel(sec);
       api(path).then(b => {
         if (!el.isConnected) return;
-        const items = filter ? b.data.filter(filter) : b.data;
-        if (!items.length && hideEmpty) { sec.remove(); return; }
-        el.innerHTML = items.length ? items.map(m => card(m)).join('') : `<p class="mv-dim">${esc(empty)}</p>`;
-        onData?.(b); upd();
+        el.innerHTML = b.data.length ? b.data.map(card).join('') : `<p class="mv-dim">${esc(empty)}</p>`;
+        upd();
       }).catch(e => {
         if (e.name === 'AbortError' || !el.isConnected) return;
-        if (notSetUp(e)) { main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Movies</h1></header>${errorBox(e)}</div>`; return; }
         el.classList.add('mv-strip-err');
         el.innerHTML = errorBox(e, true);
-        el.querySelector('[data-retry]')?.addEventListener('click', () => { el.classList.remove('mv-strip-err'); el.innerHTML = skeleton(8); fillRow(sec, path, { filter, empty, hideEmpty, onData }); });
+        el.querySelector('[data-retry]')?.addEventListener('click', () => { el.classList.remove('mv-strip-err'); el.innerHTML = skeleton(8); fillRow(sec, path, { empty }); });
       });
     }
     // Rows below the fold load when they're about to scroll into view.
@@ -208,7 +186,7 @@ export function init(host) {
         if (!e.isIntersecting) return;
         io.unobserve(e.target);
         const r = rows.find(x => x.k === e.target.dataset.row);
-        if (r) fillRow(e.target, r.path, r);
+        if (r) fillRow(e.target, r.path);
       }), { root: main, rootMargin: '0px 0px 500px 0px' });
       main.querySelectorAll('.mv-row[data-row]').forEach(s => { if (rows.some(r => r.k === s.dataset.row)) io.observe(s); });
       ctl.signal.addEventListener('abort', () => io.disconnect());
@@ -216,51 +194,48 @@ export function init(host) {
 
     /* ----- Home ----- */
     const HOME_ROWS = [
-      { k: 'free', t: 'Free to watch now', sub: 'Classic films that play right here', path: '/free', go: { name: 'free' } },
       { k: 'trending', t: 'Trending this week', path: '/trending', go: { name: 'list', path: '/trending', title: 'Trending this week' } },
-      { k: 'freeads', t: 'Free on streaming services', sub: 'Free with ads where you are', path: '/discover?availability=free', go: { name: 'browse', avail: 'free' }, hideEmpty: true },
-      { k: 'popular', t: 'Popular', path: '/popular', go: { name: 'list', path: '/popular', title: 'Popular' } },
-      { k: 'latest', t: 'New releases', path: '/latest', go: { name: 'list', path: '/latest', title: 'New releases' } },
-      ...[['action', 'Action'], ['comedy', 'Comedy'], ['science-fiction', 'Science fiction'], ['animation', 'Animation'], ['horror', 'Horror'], ['documentary', 'Documentaries']]
-        .map(([g, t]) => ({ k: 'g-' + g, t, path: `/discover?genre=${g}`, go: { name: 'browse', genre: g } })),
+      { k: 'popular', t: 'Most popular', sub: 'All-time most watched', path: '/popular', go: { name: 'list', path: '/popular', title: 'Most popular' } },
+      { k: 'latest', t: 'Recently added', path: '/latest', go: { name: 'list', path: '/latest', title: 'Recently added' } },
+      { k: 'top', t: 'Top rated', sub: 'By Internet Archive reviewers', path: '/top', go: { name: 'list', path: '/top', title: 'Top rated' } },
+      ...[['comedy', 'Comedy'], ['horror', 'Horror'], ['film-noir', 'Film noir'], ['science-fiction', 'Science fiction'], ['western', 'Westerns'], ['mystery', 'Mystery'], ['silent', 'Silent classics'], ['adventure', 'Adventure']]
+        .map(([g, t]) => ({ k: 'g-' + g, t, path: `/browse?genre=${g}`, go: { name: 'browse', genre: g } })),
     ];
     function home(v, signal) {
       const cont = prog.list();
       main.innerHTML = `<section class="mv-bill mv-loading"><div class="mv-bill-in"><span class="mv-skl" style="width:40%;height:34px"></span><span class="mv-skl" style="width:25%"></span><span class="mv-skl" style="width:60%"></span><span class="mv-skl" style="width:55%"></span></div></section>
         <div class="mv-rows">
-          ${cont.length ? `<section class="mv-row" data-row="continue"><div class="mv-rh"><h2>Continue watching</h2></div><div class="mv-car"><button class="mv-arr l" aria-label="Scroll left" tabindex="-1">${ICON.left}</button><div class="mv-strip">${cont.map(m => card(m)).join('')}</div><button class="mv-arr r" aria-label="Scroll right" tabindex="-1">${ICON.right}</button></div></section>` : ''}
+          ${cont.length ? `<section class="mv-row" data-row="continue"><div class="mv-rh"><h2>Continue watching</h2></div>${arrows(cont.map(card).join(''))}</section>` : ''}
           ${HOME_ROWS.map(r => row(r.k, r.t, { sub: r.sub, more: !!r.go })).join('')}
         </div>${credit()}`;
       const c = main.querySelector('[data-row="continue"]'); if (c) wireCarousel(c)();
       lazyRows(HOME_ROWS);
       billboard(main.querySelector('.mv-bill'), signal);
     }
-    // The big rotating feature at the top: a free film you can play now, then what's trending.
+    // The rotating feature at the top: this week's most watched films that have a description.
     function billboard(el, signal) {
-      Promise.allSettled([api('/free'), api('/trending')]).then(([f, t]) => {
+      api('/trending').then(b => {
         if (!el.isConnected) return;
-        const freeOnes = f.status === 'fulfilled' ? f.value.data.filter(m => safeImg(m.backdrop)).slice(0, 2) : [];
-        const trend = t.status === 'fulfilled' ? t.value.data.filter(m => safeImg(m.backdrop) && m.description).slice(0, 4) : [];
-        const slides = [...freeOnes.slice(0, 1), ...trend.slice(0, 2), ...freeOnes.slice(1), ...trend.slice(2)];
+        const slides = b.data.filter(m => m.description && m.description.length > 60).slice(0, 5);
         if (!slides.length) { el.remove(); return; }
         let i = 0, timer = null;
         el.classList.remove('mv-loading');
-        el.innerHTML = `${slides.map((m, k) => `<div class="mv-slide${k ? '' : ' on'}" aria-hidden="${k ? 'true' : 'false'}"><img class="mv-slide-bg" src="${safeImg(m.backdrop)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"></div>`).join('')}
+        el.innerHTML = `${slides.map((m, k) => `<div class="mv-slide${k ? '' : ' on'}" aria-hidden="${k ? 'true' : 'false'}"><img class="mv-slide-bg" src="${thumb(m.id)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"><img class="mv-slide-frame" src="${thumb(m.id)}" alt="" ${k ? 'loading="lazy"' : ''} decoding="async"></div>`).join('')}
           <div class="mv-bill-shade"></div><div class="mv-bill-in"></div>
           ${slides.length > 1 ? `<div class="mv-dots" role="tablist" aria-label="Featured">${slides.map((m, k) => `<button role="tab" aria-label="${esc(m.title)}" data-dot="${k}"></button>`).join('')}</div>` : ''}`;
         const inner = el.querySelector('.mv-bill-in');
         const paint = () => {
-          const m = slides[i], playable = m.free?.playable, rank = trend.indexOf(m);
+          const m = slides[i];
           el.querySelectorAll('.mv-slide').forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k !== i); });
           el.querySelectorAll('[data-dot]').forEach((d, k) => d.setAttribute('aria-selected', k === i));
           inner.innerHTML = `<div class="mv-bill-txt">
-            <p class="mv-eyebrow">${playable ? `<span class="mv-pill free">${ICON.play}Free · Watch now</span>` : rank >= 0 ? `<span class="mv-pill">#${rank + 1} Trending this week</span>` : ''}</p>
+            <p class="mv-eyebrow"><span class="mv-pill free">${ICON.play}Free</span><span class="mv-pill">#${i + 1} this week</span></p>
             <h2>${esc(m.title)}</h2>
-            <p class="mv-bill-meta">${[year(m), stars(m.rating), (m.genres || []).slice(0, 3).map(esc).join(' · ')].filter(Boolean).join('<i>·</i>')}</p>
+            <p class="mv-bill-meta">${[m.year, hm(m.runtime), stars(m.rating), (m.genres || []).slice(0, 3).map(esc).join(' · ')].filter(Boolean).join('<i>·</i>')}</p>
             <p class="mv-bill-desc">${esc(m.description || '')}</p>
-            <div class="mv-acts">${playable ? `<button class="mv-btn xl" data-playnow="${esc(m.id)}">${ICON.play}Watch now</button>` : ''}
-              <button class="mv-btn xl ${playable ? 'ghost' : ''}" data-movie="${esc(m.id)}">${ICON.info}More info</button></div></div>`;
-          inner.querySelector('[data-playnow]')?.addEventListener('click', () => openPlayer({ kind: 'film', m, playId: m.free.identifier }));
+            <div class="mv-acts"><button class="mv-btn xl" data-playnow>${ICON.play}Watch now</button>
+              <button class="mv-btn xl ghost" data-movie="${esc(m.id)}">${ICON.info}More info</button></div></div>`;
+          inner.querySelector('[data-playnow]').addEventListener('click', () => openPlayer({ m, ...resumeOf(m.id) }));
         };
         const go = k => { i = (k + slides.length) % slides.length; paint(); };
         const start = () => { clearInterval(timer); if (slides.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { if (!el.isConnected) return clearInterval(timer); if (!document.hidden && playerEl.hidden) go(i + 1); }, 9000); };
@@ -269,8 +244,9 @@ export function init(host) {
         el.addEventListener('pointerleave', start);
         signal.addEventListener('abort', () => clearInterval(timer));
         paint(); start();
-      });
+      }).catch(e => { if (e.name !== 'AbortError' && el.isConnected) { el.classList.remove('mv-loading'); el.classList.add('mv-bill-err'); el.innerHTML = `<div class="mv-pad">${errorBox(e, true)}</div>`; el.querySelector('[data-retry]')?.addEventListener('click', () => show(view, true)); } });
     }
+    const resumeOf = id => { const p = prog.get(id); return p ? { resume: p.t, part: p.part || 0 } : { resume: 0, part: 0 }; };
 
     /* ----- A full list ("See all") ----- */
     function list(v) {
@@ -278,89 +254,43 @@ export function init(host) {
       paged(main.querySelector('.mv-grid'), main.querySelector('.mv-more'), p => `${v.path}${v.path.includes('?') ? '&' : '?'}page=${p}`);
     }
 
-    /* ----- Free library ----- */
-    function free(v) {
-      const genre = v.genre || '';
-      main.innerHTML = `<div class="mv-pad">
-        <header class="mv-head mv-freehead"><div><p class="mv-eyebrow"><span class="mv-pill free">${ICON.play}Free · No account needed</span></p><h1>Free movies</h1>
-          <p>Public-domain and openly licensed films from the Internet Archive. They play right here in Nimbus Movies.</p></div></header>
-        <div class="mv-chips" role="listbox" aria-label="Genres"><button role="option" data-fgenre="" class="${genre ? '' : 'on'}" aria-selected="${!genre}">All</button></div>
-        <div class="mv-grid"></div><div class="mv-more"></div>${credit()}</div>`;
-      const chips = main.querySelector('.mv-chips'), grid = main.querySelector('.mv-grid'), more = main.querySelector('.mv-more');
-      api('/genres').then(b => {
-        if (!chips.isConnected) return;
-        const keep = ['comedy', 'drama', 'horror', 'science-fiction', 'mystery', 'thriller', 'crime', 'romance', 'western', 'war', 'adventure', 'action', 'animation', 'family', 'documentary', 'fantasy', 'music', 'history'];
-        chips.insertAdjacentHTML('beforeend', b.data.filter(g => keep.includes(g.slug)).map(g => `<button role="option" data-fgenre="${esc(g.slug)}" aria-selected="${g.slug === genre}" class="${g.slug === genre ? 'on' : ''}">${esc(g.name)}</button>`).join(''));
-      }).catch(() => {});
-      chips.addEventListener('click', e => { const b = e.target.closest('[data-fgenre]'); if (b) show({ name: 'free', genre: b.dataset.fgenre }, true); });
-      // Pages are filtered here by genre, so keep fetching until there's a screenful (or the library ends).
-      let page = 0, total = 1, shown = 0, busy = false;
-      const seen = new Set();
-      const next = async () => {
-        if (busy) return; busy = true;
-        more.innerHTML = page ? '<span class="mv-dim">Loading…</span>' : '';
-        if (!page) grid.innerHTML = skeleton(12);
-        let added = 0, tries = 0;
-        try {
-          while (added < 18 && page < total && tries < 6) {
-            page++; tries++;
-            const b = await api(`/free?page=${page}`);
-            if (!grid.isConnected) return;
-            total = b.meta.total_pages || 1;
-            const items = b.data.filter(m => !seen.has(m.id) && (!genre || (m.genres || []).some(g => slug(g) === genre)));
-            items.forEach(m => seen.add(m.id));
-            if (!shown && items.length) grid.innerHTML = '';
-            grid.insertAdjacentHTML('beforeend', items.map(m => card(m)).join(''));
-            shown += items.length; added += items.length;
-          }
-          if (!shown) grid.innerHTML = `<p class="mv-dim mv-wide">${page < total ? 'No free films in this genre yet. Load more to keep looking.' : 'No free films in this genre.'}</p>`;
-          more.innerHTML = page < total ? '<button class="mv-btn ghost">Load more</button>' : '';
-          more.querySelector('button')?.addEventListener('click', next);
-        } catch (e) {
-          if (e.name === 'AbortError' || !grid.isConnected) return;
-          page = Math.max(0, page - 1);
-          (shown ? more : grid).innerHTML = errorBox(e, true);
-          (shown ? more : grid).querySelector('[data-retry]')?.addEventListener('click', () => { if (!shown) grid.innerHTML = ''; more.innerHTML = ''; next(); });
-        } finally { busy = false; }
-      };
-      next();
-    }
-
-    /* ----- Browse: genre, availability, sort ----- */
+    /* ----- Browse: genre, decade, sort ----- */
+    const DECADES = [1910, 1920, 1930, 1940, 1950, 1960, 1970];
     function browse(v) {
-      const genre = v.genre || '', avail = v.avail || '', sort = v.sort || 'popular';
-      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Browse</h1><p>Every movie in the catalog, by genre and by where you can watch it.</p></header>
+      const genre = v.genre || '', sort = v.sort || 'popular', decade = v.decade || '';
+      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Browse</h1><p>The whole free library: thousands of public-domain feature films. Every one plays right here.</p></header>
         <div class="mv-filters">
-          <div class="mv-seg" role="radiogroup" aria-label="Availability">${[['', 'All movies'], ['free', 'Free to stream'], ['subscription', 'On subscription']].map(([k, t]) => `<button role="radio" data-avail="${k}" aria-checked="${k === avail}" class="${k === avail ? 'on' : ''}">${t}</button>`).join('')}</div>
-          <label class="mv-sortl">Sort <select class="mv-sel"><option value="popular">Most popular</option><option value="rating">Highest rated</option><option value="newest">Newest</option></select></label>
+          <label class="mv-sortl">Decade <select class="mv-sel" data-decade><option value="">Any</option>${DECADES.map(d => `<option value="${d}">${d}s</option>`).join('')}</select></label>
+          <label class="mv-sortl">Sort <select class="mv-sel" data-sort><option value="popular">Most popular</option><option value="trending">Trending</option><option value="rating">Highest rated</option><option value="added">Recently added</option><option value="newest">Newest films</option><option value="oldest">Oldest films</option><option value="title">Title A–Z</option></select></label>
         </div>
         <div class="mv-chips" role="listbox" aria-label="Genres"><button role="option" data-genre="" class="${genre ? '' : 'on'}" aria-selected="${!genre}">All genres</button><span class="mv-dim">Loading genres…</span></div>
-        ${avail ? `<p class="mv-note">${avail === 'free' ? 'Films offered free (often with ads) by official services in your country, from JustWatch. Watch opens the service.' : 'Films included with a subscription service in your country, from JustWatch.'} For films that play right here, see <button class="mv-link" data-go="free">Free movies</button>.</p>` : ''}
         <div class="mv-grid"></div><div class="mv-more"></div>${credit()}</div>`;
-      const chips = main.querySelector('.mv-chips'), sel = main.querySelector('.mv-sel'), grid = main.querySelector('.mv-grid');
-      sel.value = sort;
+      const chips = main.querySelector('.mv-chips'), sel = main.querySelector('[data-sort]'), dec = main.querySelector('[data-decade]'), grid = main.querySelector('.mv-grid');
+      sel.value = sort; dec.value = String(decade);
       api('/genres').then(b => {
         chips.querySelector('.mv-dim')?.remove();
         chips.insertAdjacentHTML('beforeend', b.data.map(g => `<button role="option" data-genre="${esc(g.slug)}" aria-selected="${g.slug === genre}" class="${g.slug === genre ? 'on' : ''}">${esc(g.name)}</button>`).join(''));
-      }).catch(e => { if (e.name !== 'AbortError') { chips.querySelector('.mv-dim').textContent = 'Couldn’t load genres.'; } });
-      const go = o => show({ name: 'browse', genre, avail, sort: sel.value, ...o }, true);
+      }).catch(e => { if (e.name !== 'AbortError') chips.querySelector('.mv-dim').textContent = 'Couldn’t load genres.'; });
+      const go = o => show({ name: 'browse', genre, sort: sel.value, decade: dec.value, ...o }, true);
       chips.addEventListener('click', e => { const b = e.target.closest('[data-genre]'); if (b) go({ genre: b.dataset.genre }); });
-      main.querySelector('.mv-seg').addEventListener('click', e => { const b = e.target.closest('[data-avail]'); if (b) go({ avail: b.dataset.avail }); });
       sel.addEventListener('change', () => go({ sort: sel.value }));
-      const qs = [genre && `genre=${encodeURIComponent(genre)}`, avail && `availability=${avail}`, `sort=${sort}`].filter(Boolean).join('&');
-      paged(grid, main.querySelector('.mv-more'), p => (genre || avail) ? `/discover?${qs}&page=${p}` : `/popular?page=${p}`);
+      dec.addEventListener('change', () => go({ decade: dec.value }));
+      const qs = [genre && `genre=${encodeURIComponent(genre)}`, decade && `decade=${decade}`, `sort=${sort}`].filter(Boolean).join('&');
+      paged(grid, main.querySelector('.mv-more'), p => `/browse?${qs}&page=${p}`, 'No films match these filters.');
     }
-    // A grid with "Load more" that keeps going until the last page.
-    function paged(grid, more, pathFor, empty = 'No movies found.') {
+    // A grid with "Load more" that keeps going until the last page. Films already shown aren't repeated.
+    function paged(grid, more, pathFor, empty = 'No movies found.', { onFirst } = {}) {
       let page = 0;
+      const seen = new Set();
       const next = () => {
         page++;
         if (page === 1) grid.innerHTML = skeleton(12);
         more.innerHTML = page > 1 ? '<span class="mv-dim">Loading…</span>' : '';
         api(pathFor(page)).then(b => {
           if (!grid.isConnected) return;
-          if (page === 1) grid.innerHTML = '';
-          grid.insertAdjacentHTML('beforeend', b.data.map(m => card(m)).join(''));
+          if (page === 1) { grid.innerHTML = ''; onFirst?.(b); }
+          const items = b.data.filter(m => !seen.has(m.id) && seen.add(m.id));
+          grid.insertAdjacentHTML('beforeend', items.map(card).join(''));
           if (page === 1 && !b.data.length) grid.innerHTML = `<p class="mv-dim mv-wide">${esc(empty)}</p>`;
           more.innerHTML = b.meta && b.meta.page < b.meta.total_pages ? '<button class="mv-btn ghost">Load more</button>' : '';
           more.querySelector('button')?.addEventListener('click', next);
@@ -377,11 +307,13 @@ export function init(host) {
     /* ----- Search (the box is in the top bar) ----- */
     function search(v) {
       main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>Search</h1><p class="mv-sq"></p></header><div class="mv-grid"></div><div class="mv-more"></div>${credit()}</div>`;
-      const q = (v.q || '').trim(), grid = main.querySelector('.mv-grid');
+      const q = (v.q || '').trim(), grid = main.querySelector('.mv-grid'), sq = main.querySelector('.mv-sq');
       if (document.activeElement !== qIn) qIn.value = q;
-      main.querySelector('.mv-sq').textContent = q ? `Results for “${q}”` : '';
+      sq.textContent = q ? `Results for “${q}”` : '';
       if (q.length < 2) { grid.innerHTML = `<p class="mv-dim mv-wide">${q ? 'Keep typing…' : 'Type at least two letters of a title.'}</p>`; return; }
-      paged(grid, main.querySelector('.mv-more'), p => `/search?q=${encodeURIComponent(q.toLowerCase())}&page=${p}`, `No movies match “${q}”.`);
+      paged(grid, main.querySelector('.mv-more'), p => `/search?q=${encodeURIComponent(q.toLowerCase())}&page=${p}`,
+        `No free films match “${q}”. Only public-domain films are in the library, so recent and studio-owned films won’t be here.`,
+        { onFirst: b => { if (b.meta?.matched === 'text' && b.data.length) sq.textContent = `No titles match “${q}”. Films that mention it:`; } });
     }
     let qt = null;
     qIn.addEventListener('input', () => {
@@ -396,21 +328,20 @@ export function init(host) {
 
     /* ----- My list ----- */
     function watchlist() {
-      const list = wl.all(), cont = prog.list();
-      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>My list</h1><p>${list.length ? `${list.length} movie${list.length === 1 ? '' : 's'} saved in this browser.` : 'Movies you save show up here.'}</p></header>
-        ${list.length ? `<div class="mv-grid">${list.map(m => card(m)).join('')}</div>` : `<div class="mv-empty">${ICON.list}<p>Open a movie and choose <b>My list</b>.</p><button class="mv-btn" data-go="home">Find something to watch</button></div>`}
-        ${cont.length ? `<section class="mv-sec"><h2>Continue watching</h2><div class="mv-grid">${cont.map(m => card(m)).join('')}</div></section>` : ''}
+      const items = wl.all(), cont = prog.list();
+      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>My list</h1><p>${items.length ? `${items.length} movie${items.length === 1 ? '' : 's'} saved in this browser.` : 'Movies you save show up here.'}</p></header>
+        ${items.length ? `<div class="mv-grid">${items.map(card).join('')}</div>` : `<div class="mv-empty">${ICON.list}<p>Open a movie and choose <b>My list</b>.</p><button class="mv-btn" data-go="home">Find something to watch</button></div>`}
+        ${cont.length ? `<section class="mv-sec"><h2>Continue watching</h2><div class="mv-grid">${cont.map(card).join('')}</div></section>` : ''}
       </div>`;
     }
 
-    /* ----- About and credits ----- */
+    /* ----- About ----- */
     function about() {
-      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>About Nimbus Movies</h1><p>Discover movies, see where each one can be watched, and watch free films right here.</p></header>
+      main.innerHTML = `<div class="mv-pad"><header class="mv-head"><h1>About Nimbus Movies</h1><p>Thousands of classic movies, free to watch right here. No account, no ads, no payment.</p></header>
         <div class="mv-about">
-          <div class="mv-credit-box"><h3>Free films</h3><p>Films marked <span class="mv-pill free sm">${ICON.play}Free</span> are public domain or Creative Commons licensed, from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive’s Feature Films</a> collection. They stream from archive.org into the Nimbus Movies player. Each film’s licence is checked before it plays.</p></div>
-          <div class="mv-credit-box"><h3>Everything else</h3><p>Every other film shows where it’s really offered in your country, from <a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>: free with ads, subscription, rent or buy, or unavailable. <b>Watch</b> opens that service’s official site. Nimbus Movies never hosts films and never links to unofficial copies.</p></div>
-          <div class="mv-credit-box"><h3>Trailers</h3><p>Official trailers play through YouTube’s own embedded player.</p></div>
-          <div class="mv-credit-box"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="${TMDB_LOGO}" alt="TMDB" height="14"></a><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
+          <div class="mv-credit-box"><h3>Where the films come from</h3><p>Every film is a feature from the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive’s Feature Films collection</a> that is marked <b>public domain</b> there and was released in 1977 or earlier. Public-domain films belong to everyone, so anyone may watch and share them. Each film’s status is checked again before it plays.</p></div>
+          <div class="mv-credit-box"><h3>How they play</h3><p>The player streams the Internet Archive’s own copy of the film from archive.org. Nimbus Movies doesn’t host or copy films, and never uses unofficial streams.</p></div>
+          <div class="mv-credit-box"><h3>What you won’t find</h3><p>Recent or studio-owned films, rentals, purchases and subscriptions. If a film isn’t genuinely free, it isn’t listed.</p></div>
           <p class="mv-dim">Your list and where you stopped watching stay in this browser.</p>
           <p><a href="/movies-api/" target="_blank" rel="noopener">API documentation</a> · <a href="/movies-api/status" target="_blank" rel="noopener">API status</a></p>
         </div></div>`;
@@ -419,120 +350,53 @@ export function init(host) {
     /* ----- Movie details ----- */
     function movie(v, signal) {
       main.innerHTML = `<div class="mv-detail"><div class="mv-dhero mv-loading"><div class="mv-dhero-in"><div class="mv-hp mv-sk"><span class="mv-poster"></span></div><div class="mv-hi"><span class="mv-skl" style="width:60%;height:30px"></span><span class="mv-skl" style="width:35%"></span><span class="mv-skl" style="width:90%"></span><span class="mv-skl" style="width:80%"></span></div></div></div></div>`;
-      api('/' + v.id, { signal }).then(b => { if (view === v) renderMovie(b.data); }).catch(e => {
+      api('/movie/' + encodeURIComponent(v.id), { signal }).then(b => { if (view === v) renderMovie(b.data); }).catch(e => {
         if (e.name === 'AbortError' || view !== v) return;
-        main.querySelector('.mv-dhero').outerHTML = `<div class="mv-pad"><button class="mv-back" data-back>${ICON.back}Back</button>${errorBox(e, true)}</div>`;
+        main.querySelector('.mv-dhero').outerHTML = `<div class="mv-pad"><button class="mv-back" data-back>${ICON.back}Back</button>${errorBox(e, e.status !== 404)}</div>`;
         main.querySelector('[data-retry]')?.addEventListener('click', () => show(v, true));
       });
     }
     function renderMovie(m) {
-      const bd = safeImg(m.backdrop), poster = safeImg(m.poster);
-      const av = m.availability || { status: m.sources?.length ? 'subscription' : 'unavailable' };
-      const playId = av.playable && IDENT.test(av.play_id || '') ? av.play_id : null;
-      if (playId) freeIds.set(m.id, playId);
-      const arch = (m.sources || []).find(s => s.playable);
-      const facts = [m.content_rating ? `<span class="mv-cert" title="Rating in ${esc(m.content_rating_region || '')}">${esc(m.content_rating)}</span>` : '', hm(m.runtime), m.language ? esc(m.language.toUpperCase()) : ''].filter(Boolean);
-      const regions = m.streaming?.regions_with_providers || [], reg = m.streaming?.region;
-      const trailer = (m.trailers || []).find(t => YT_KEY.test(t.key || ''));
-      const p = prog.get(m.id);
-      // The main Watch button: play here when it's free, otherwise open the best official service.
-      const best = (m.sources || []).find(s => !s.playable && safeUrl(s.url));
-      const [cls, label] = AVAIL[av.status] || AVAIL.unavailable;
+      const art = archiveUrl(m.artwork), frame = thumb(m.id), canPlay = m.availability?.playable;
+      const p = prog.get(m.id), arch = archiveUrl(m.archive_url) || 'https://archive.org/';
+      const credits = [['Directed by', m.directors], ['With', m.cast]].filter(([, v]) => v && v.length);
+      const facts = [m.year, hm(m.runtime), m.color, m.sound, m.language].filter(Boolean).map(esc);
       let primary;
-      if (playId) primary = `<button class="mv-btn xl" data-play>${ICON.play}${p ? `Resume <small>${clock(p.t)}</small>` : 'Watch now'}</button>${p ? '<button class="mv-btn xl ghost" data-restart>Start over</button>' : ''}`;
-      else if (best) primary = `<a class="mv-btn xl" href="${esc(safeUrl(best.url))}" target="_blank" rel="noopener noreferrer" title="Opens ${esc(best.provider)}">${ICON.play}Watch on ${esc(best.provider)}${ICON.ext}</a>`;
-      else primary = `<button class="mv-btn xl ghost" data-jump>${ICON.tv}Where to watch</button>`;
-      const availText = playId ? 'Free · Plays in Nimbus' : av.status === 'unavailable' ? `Unavailable in ${esc(regionName(reg || 'US'))}` : best ? `${label} on ${esc(best.provider)}` : label;
+      if (canPlay) primary = `<button class="mv-btn xl" data-play>${ICON.play}${p ? `Resume <small>${p.parts > 1 ? `part ${p.part + 1} · ` : ''}${clock(p.t)}</small>` : 'Watch now'}</button>${p ? '<button class="mv-btn xl ghost" data-restart>Start over</button>' : ''}`;
+      else primary = `<span class="mv-pill none">${esc(m.availability?.label || 'Not playable right now')}</span>`;
       main.innerHTML = `<div class="mv-detail">
         <div class="mv-dhero">
-          ${bd ? `<img class="mv-dbg" src="${bd}" alt="" decoding="async">` : ''}<div class="mv-dshade"></div>
+          <img class="mv-dbg" src="${frame}" alt="" decoding="async"><div class="mv-dshade"></div>
           <div class="mv-dhero-in">
-            <div class="mv-hp"><span class="mv-poster">${poster ? `<img src="${poster}" alt="Poster for ${esc(m.title)}" decoding="async">` : `<span class="mv-noimg">${esc(m.title)}</span>`}</span></div>
+            <div class="mv-hp${art ? ' art' : ''}"><span class="mv-poster">${art ? `<img src="${esc(art)}" alt="Artwork for ${esc(m.title)}" decoding="async">` : `<img src="${frame}" alt="" decoding="async">`}</span></div>
             <div class="mv-hi">
               <button class="mv-back" data-back>${ICON.back}Back</button>
               <h1>${esc(m.title)}</h1>
-              ${m.original_title && m.original_title !== m.title ? `<p class="mv-dim">${esc(m.original_title)}</p>` : ''}
-              <p class="mv-facts">${[m.release_date ? `<span title="Release date">${esc(fmtDate(m.release_date))}</span>` : year(m), ...facts, stars(m.rating)].filter(Boolean).join('<i>·</i>')}</p>
-              <p class="mv-avail"><span class="mv-pill ${cls}">${playId ? ICON.play : ''}${availText}</span>${(m.genres || []).map(g => `<span class="mv-tag">${esc(g)}</span>`).join('')}</p>
-              ${m.tagline ? `<p class="mv-tagline">${esc(m.tagline)}</p>` : ''}
-              <p class="mv-desc">${esc(m.description || 'No description yet.')}</p>
-              ${m.director ? `<p class="mv-dir"><span>Directed by</span> ${esc((m.directors || []).map(d => d.name).join(', ') || m.director)}</p>` : ''}
-              <div class="mv-acts">${primary}
-                ${trailer ? `<button class="mv-btn xl ghost" data-trailer>${ICON.film}Trailer</button>` : ''}
-                <button class="mv-btn xl ghost mv-wlb" data-wl="${esc(m.id)}"></button>
-              </div>
-              ${playId && arch ? `<p class="mv-lic">${esc(arch.license_name || 'Openly licensed')} · streams from the <a href="${esc(archiveUrl(arch.url) || 'https://archive.org/')}" target="_blank" rel="noopener">Internet Archive</a></p>` : ''}
+              <p class="mv-facts">${facts.join('<i>·</i>')}</p>
+              <p class="mv-avail">${canPlay ? `<span class="mv-pill free">${ICON.play}Free · Plays in Nimbus</span>` : ''}${(m.genres || []).map(g => `<span class="mv-tag">${esc(g)}</span>`).join('')}</p>
+              <div class="mv-desc mv-clamp">${esc(m.description || 'No description yet.').split(/\n+/).map(t => `<p>${t}</p>`).join('')}</div>
+              ${(m.description || '').length > 420 ? '<button class="mv-link" data-moredesc>Read more</button>' : ''}
+              ${credits.map(([k, v]) => `<p class="mv-dir"><span>${k}</span> ${esc(v.slice(0, 8).join(', '))}</p>`).join('')}
+              <div class="mv-acts">${primary}<button class="mv-btn xl ghost mv-wlb" data-wl="${esc(m.id)}"></button></div>
+              <p class="mv-lic">${esc(m.license_name || 'Public domain')}${m.playback?.multi_part ? ` · in ${m.playback.sources.length} parts` : ''} · streams from the <a href="${esc(arch)}" target="_blank" rel="noopener">Internet Archive</a></p>
             </div>
           </div>
         </div>
         <div class="mv-dbody">
-          <section class="mv-sec mv-where" id="mv-where-${esc(m.id)}">
-            <div class="mv-wh"><h2>Where to watch</h2>
-              ${regions.length > 1 || (regions.length && !regions.includes(reg)) ? `<label class="mv-reg">Country <select class="mv-sel" data-region>${[...new Set([reg, ...regions])].map(r => `<option value="${esc(r)}"${r === reg ? ' selected' : ''}>${esc(regionName(r))}</option>`).join('')}</select></label>` : ''}
-            </div>
-            <div class="mv-wbody"></div>
-            <p class="mv-note">Availability from JustWatch. Watch opens the service’s official site in a new tab.</p>
-          </section>
-          ${m.recommendations?.length ? row('recs', 'More like this') : ''}
-          ${m.cast?.length ? `<section class="mv-sec"><h2>Cast</h2><div class="mv-cast">${m.cast.slice(0, 16).map(c => { const ph = safeImg(c.photo);
-            return `<div class="mv-person"><span class="mv-ph">${ph ? `<img src="${ph}" alt="" loading="lazy" decoding="async">` : `<span>${esc(c.name.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span>`}</span><b>${esc(c.name)}</b><small>${esc(c.character || '')}</small></div>`; }).join('')}</div></section>` : ''}
+          ${m.related?.length ? row('recs', 'More like this') : ''}
+          ${m.subjects?.length ? `<section class="mv-sec"><h2>Keywords</h2><p class="mv-kw">${m.subjects.map(s => `<span class="mv-tag">${esc(s)}</span>`).join('')}</p></section>` : ''}
           ${credit()}
         </div>
       </div>`;
       const wlBtn = main.querySelector('[data-wl]');
       paintWl(wlBtn);
       wlBtn.addEventListener('click', () => wl.toggle(m));
-      const where = main.querySelector('.mv-where');
-      main.querySelector('[data-jump]')?.addEventListener('click', () => where.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-      main.querySelector('[data-play]')?.addEventListener('click', () => openPlayer({ kind: 'film', m, playId, resume: p?.play_id === playId ? p.t : 0 }));
-      main.querySelector('[data-restart]')?.addEventListener('click', () => openPlayer({ kind: 'film', m, playId, resume: 0 }));
-      main.querySelector('[data-trailer]')?.addEventListener('click', () => openPlayer({ kind: 'trailer', m, key: trailer.key }));
-      renderWhere(where.querySelector('.mv-wbody'), m.sources || [], reg, regions, m);
-      main.querySelector('[data-region]')?.addEventListener('change', e => {
-        const body = where.querySelector('.mv-wbody'), r = e.target.value;
-        body.innerHTML = '<p class="mv-dim">Loading…</p>';
-        api(`/${m.id}/sources?region=${encodeURIComponent(r)}`).then(b => { if (body.isConnected) renderWhere(body, b.data.sources, r, regions, m); })
-          .catch(err => { if (body.isConnected) body.innerHTML = errorBox(err); });
-      });
+      main.querySelector('[data-moredesc]')?.addEventListener('click', e => { main.querySelector('.mv-desc').classList.remove('mv-clamp'); e.target.remove(); });
+      main.querySelector('[data-play]')?.addEventListener('click', () => openPlayer({ m, ...resumeOf(m.id) }));
+      main.querySelector('[data-restart]')?.addEventListener('click', () => openPlayer({ m, resume: 0, part: 0 }));
       const recs = main.querySelector('[data-row="recs"]');
-      if (recs) { recs.querySelector('.mv-strip').innerHTML = m.recommendations.map(x => card(x)).join(''); wireCarousel(recs)(); }
+      if (recs) { recs.querySelector('.mv-strip').innerHTML = m.related.map(card).join(''); wireCarousel(recs)(); }
       win?.title?.(`${m.title} · Nimbus Movies`);
-    }
-
-    // Where to watch: filter by how it's offered, one row per service.
-    const GROUPS = { all: () => true, stream: s => s.offers.some(o => ['free', 'free_with_ads', 'subscription'].includes(o)), rent: s => s.offers.includes('rent'), buy: s => s.offers.includes('buy') };
-    function renderWhere(body, sources, region, regions, m) {
-      if (!sources.length) {
-        const others = (regions || []).filter(r => r !== region).length;
-        body.innerHTML = `<div class="mv-none"><span class="mv-pill none">Unavailable</span><b>Not available to stream, rent or buy in ${esc(regionName(region))} right now.</b>${others ? `<p>It’s offered in ${others} other countr${others === 1 ? 'y' : 'ies'}; choose one above to see where.</p>` : '<p>No service we know of offers it yet.</p>'}</div>`;
-        return;
-      }
-      const counts = Object.fromEntries(Object.entries(GROUPS).map(([k, f]) => [k, sources.filter(f).length]));
-      let group = 'all', expanded = false;
-      const draw = () => {
-        const list = sources.filter(GROUPS[group]), shown = expanded ? list : list.slice(0, 8);
-        body.innerHTML = `<div class="mv-tabs" role="tablist">${[['all', 'All'], ['stream', 'Stream'], ['rent', 'Rent'], ['buy', 'Buy']].filter(([k]) => k === 'all' || counts[k])
-          .map(([k, t]) => `<button role="tab" aria-selected="${k === group}" class="${k === group ? 'on' : ''}" data-g="${k}">${t} <span>${counts[k]}</span></button>`).join('')}</div>
-          <div class="mv-src">${shown.map(sourceRow).join('')}</div>
-          ${list.length > shown.length ? `<button class="mv-btn ghost sm mv-showall" data-all>Show all ${list.length} services</button>` : ''}`;
-        body.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { group = b.dataset.g; expanded = false; draw(); }));
-        body.querySelector('[data-all]')?.addEventListener('click', () => { expanded = true; draw(); });
-        body.querySelectorAll('[data-srcplay]').forEach(b => b.addEventListener('click', () => openPlayer({ kind: 'film', m, playId: b.dataset.srcplay, resume: prog.get(m.id)?.play_id === b.dataset.srcplay ? prog.get(m.id).t : 0 })));
-      };
-      draw();
-    }
-    function sourceRow(s) {
-      const logo = safeImg(s.logo), url = s.playable ? archiveUrl(s.url) : safeUrl(s.url);
-      const hint = s.url_type === 'title' ? 'Opens the film’s page' : s.url_type === 'search' ? `Opens ${s.provider} search` : `Opens ${s.provider}`;
-      const action = s.playable && IDENT.test(s.play_id || '')
-        ? `<button class="mv-btn sm mv-watch" data-srcplay="${esc(s.play_id)}">${ICON.play}Play here</button>`
-        : url ? `<a class="mv-btn sm ghost mv-watch" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(hint)}">Watch${ICON.ext}</a>`
-        : `<span class="mv-noact" title="We don’t have an official web address for this service">In the ${esc(s.provider)} app</span>`;
-      return `<div class="mv-s">
-        <span class="mv-sl${s.playable ? ' ia' : ''}">${logo ? `<img src="${logo}" alt="" loading="lazy">` : s.playable ? ICON.film : esc((s.provider || '?')[0])}</span>
-        <span class="mv-sn"><b>${esc(s.provider)}</b><span class="mv-offers">${(s.offers || []).map(o => `<em data-o="${esc(o)}">${esc(TYPE[o] || o)}</em>`).join('')}${s.license ? `<em>${esc(s.license_name || 'Public domain / CC')}</em>` : ''}${s.playable && url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="mv-srcl">archive.org</a>` : ''}</span></span>
-        ${action}
-      </div>`;
     }
     function paintWl(b) {
       if (!b) return;
@@ -544,17 +408,17 @@ export function init(host) {
     }
 
     /* ---------------- the player ---------------- */
-    // Films: the Internet Archive's own MP4 files, after the API has re-checked the licence.
-    // Trailers: YouTube's privacy-enhanced embedded player.
+    // Plays the Internet Archive's own MP4 files, after the API has re-checked that the film is public domain.
+    // Single films offer a choice of quality; films uploaded in parts play their parts one after another.
     function openPlayer(o) {
       player?.close(true);
       const m = o.m;
       playerEl.hidden = false;
       root.classList.add('mv-playing');
-      playerEl.innerHTML = `<div class="mv-pl${o.kind === 'trailer' ? ' mv-pl-trailer' : ''}" tabindex="-1">
+      playerEl.innerHTML = `<div class="mv-pl" tabindex="-1">
         <div class="mv-pl-top">
           <button class="mv-pl-x" data-plclose aria-label="Close player">${ICON.back}<span>Back</span></button>
-          <div class="mv-pl-t"><b>${esc(m.title)}</b><small>${o.kind === 'trailer' ? 'Trailer · YouTube' : 'Loading…'}</small></div>
+          <div class="mv-pl-t"><b>${esc(m.title)}</b><small>Loading…</small></div>
           <div class="mv-pl-ctl"></div>
         </div>
         <div class="mv-pl-stage"><div class="mv-spin" role="status" aria-label="Loading"></div></div>
@@ -562,8 +426,8 @@ export function init(host) {
       </div>`;
       const pl = playerEl.firstElementChild, stage = pl.querySelector('.mv-pl-stage'), ctlEl = pl.querySelector('.mv-pl-ctl'), sub = pl.querySelector('.mv-pl-t small');
       const ac = new AbortController();
-      let video = null, saveT = 0, idle = null, closed = false;
-      const save = () => { if (video && o.kind === 'film' && video.duration && isFinite(video.duration)) prog.set(m, o.playId, video.currentTime, video.duration); };
+      let video = null, saveT = 0, idle = null, closed = false, si = 0, multi = false, sources = [];
+      const save = () => { if (video && video.duration && isFinite(video.duration)) prog.set(m, video.currentTime, video.duration, multi ? si : 0, multi ? sources.length : 1); };
       const close = quiet => {
         if (closed) return; closed = true;
         save(); ac.abort(); clearTimeout(idle);
@@ -577,51 +441,51 @@ export function init(host) {
       player = { close };
       pl.querySelector('[data-plclose]').addEventListener('click', () => close());
       pl.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement) { e.stopPropagation(); close(); } });
-      // Controls fade out while a film plays and the pointer is still.
       const wake = () => { pl.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => { if (video && !video.paused) pl.classList.add('idle'); }, 2800); };
       pl.addEventListener('pointermove', wake, { signal: ac.signal });
       requestAnimationFrame(() => pl.focus());
 
-      if (o.kind === 'trailer') {
-        if (!YT_KEY.test(o.key)) return close();
-        stage.innerHTML = `<iframe class="mv-yt" src="https://www.youtube-nocookie.com/embed/${o.key}?autoplay=1&rel=0&modestbranding=1&playsinline=1" title="${esc(m.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-        return;
-      }
-
-      api(`/play/${encodeURIComponent(o.playId)}`, { signal: ac.signal }).then(b => {
+      api(`/play/${encodeURIComponent(m.id)}`, { signal: ac.signal }).then(b => {
         if (closed) return;
-        const d = b.data, sources = (d.sources || []).filter(s => archiveUrl(s.url));
+        const d = b.data;
+        sources = (d.sources || []).filter(s => archiveUrl(s.url));
+        multi = !!d.multi_part;
         if (!sources.length) throw new ApiError('No playable copy of this film is available right now.', 'not_playable', 404);
-        sub.innerHTML = `${esc(d.license_name || 'Openly licensed')} · <a href="${esc(archiveUrl(d.details_url) || 'https://archive.org/')}" target="_blank" rel="noopener">Internet Archive</a>${d.duration ? ` · ${esc(hm(Math.round(d.duration / 60)))}` : ''}`;
-        const backdrop = safeImg(m.backdrop);
-        stage.innerHTML = `<video class="mv-video" controls autoplay playsinline preload="metadata" ${backdrop ? `poster="${backdrop}"` : ''}></video>`;
+        sub.innerHTML = `${esc(d.license_name || 'Public domain')} · <a href="${esc(archiveUrl(d.details_url) || 'https://archive.org/')}" target="_blank" rel="noopener">Internet Archive</a>${d.duration ? ` · ${esc(hm(Math.round(d.duration / 60)))}` : ''}`;
+        stage.innerHTML = `<video class="mv-video" controls autoplay playsinline preload="metadata" poster="${thumb(m.id)}"></video>`;
         video = stage.querySelector('video');
-        let si = 0;
-        ctlEl.innerHTML = `${sources.length > 1 ? `<label class="mv-pl-q" title="Quality"><select aria-label="Quality">${sources.map((s, k) => `<option value="${k}">${esc(s.label)}</option>`).join('')}</select></label>` : ''}
+        ctlEl.innerHTML = `${sources.length > 1 ? `<label class="mv-pl-q" title="${multi ? 'Part' : 'Quality'}"><select aria-label="${multi ? 'Part' : 'Quality'}">${sources.map((s, k) => `<option value="${k}">${esc(s.label)}</option>`).join('')}</select></label>` : ''}
           ${(d.subtitles || []).length ? `<button class="mv-pl-cc" aria-pressed="false" title="Subtitles">${ICON.cc}</button>` : ''}`;
+        const sel = ctlEl.querySelector('select');
         const load = (k, at) => {
-          si = k; video.src = sources[k].url;
+          si = k; if (sel) sel.value = k;
+          video.src = sources[k].url;
           if (at) video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(at, (video.duration || at + 1) - 5); }, { once: true });
           video.play().catch(() => {});
         };
-        ctlEl.querySelector('select')?.addEventListener('change', e => { const t = video.currentTime, paused = video.paused; load(+e.target.value, t); if (paused) video.pause(); });
-        // Each quality is tried in turn; if none plays, fall back to the Archive's official embedded player.
+        sel?.addEventListener('change', e => { const t = multi ? 0 : video.currentTime, paused = video.paused; load(+e.target.value, t); if (paused && !multi) video.pause(); });
+        // A quality that fails tries the next one; if nothing plays, the Archive's own embedded player takes over.
         video.addEventListener('error', () => {
           if (closed || !video.getAttribute('src')) return;
-          if (si + 1 < sources.length) { const t = video.currentTime; load(si + 1, t); const s = ctlEl.querySelector('select'); if (s) s.value = si; return; }
+          if (!multi && si + 1 < sources.length) { load(si + 1, video.currentTime); return; }
           const embed = archiveUrl(d.embed_url);
-          if (embed) { stage.innerHTML = `<iframe class="mv-yt" src="${esc(embed)}" title="${esc(m.title)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`; ctlEl.innerHTML = ''; video = null; }
+          // The embedded player swallows pointer events, so the top bar must stay visible from now on.
+          clearTimeout(idle); pl.classList.remove('idle');
+          if (embed) { stage.innerHTML =`<iframe class="mv-yt" src="${esc(embed)}" title="${esc(m.title)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`; ctlEl.innerHTML = ''; video = null; sub.innerHTML += ' · Archive player'; }
           else msg('This film couldn’t be played. Try again later.');
         });
         video.addEventListener('timeupdate', () => { const n = Date.now(); if (n - saveT > 5000) { saveT = n; save(); } }, { signal: ac.signal });
         video.addEventListener('pause', () => { save(); pl.classList.remove('idle'); }, { signal: ac.signal });
         video.addEventListener('play', wake, { signal: ac.signal });
-        video.addEventListener('ended', () => { prog.remove(m.id); pl.classList.remove('idle'); }, { signal: ac.signal });
-        const cc = ctlEl.querySelector('.mv-pl-cc');
-        cc?.addEventListener('click', () => toggleSubs(video, o.playId, d.subtitles[0], cc, ac.signal));
-        const at = o.resume && o.resume > 15 ? o.resume : 0;
-        load(0, at);
-        if (at) msg(`Resuming at ${clock(at)}`, { act: 'Start over', fn: () => { video.currentTime = 0; video.play().catch(() => {}); } }, 6000);
+        video.addEventListener('ended', () => {
+          pl.classList.remove('idle');
+          if (multi && si + 1 < sources.length) { load(si + 1, 0); msg(`Playing part ${si + 1} of ${sources.length}`, null, 4000); return; }
+          prog.remove(m.id);
+        }, { signal: ac.signal });
+        ctlEl.querySelector('.mv-pl-cc')?.addEventListener('click', e => toggleSubs(video, m.id, d.subtitles[0], e.currentTarget, ac.signal));
+        const part = multi ? Math.min(o.part || 0, sources.length - 1) : 0, at = o.resume && o.resume > 15 ? o.resume : 0;
+        load(part, at);
+        if (at || part) msg(`Resuming ${multi ? `part ${part + 1} ` : ''}at ${clock(at)}`, { act: 'Start over', fn: () => load(0, 0) }, 6000);
       }).catch(e => {
         if (e.name === 'AbortError' || closed) return;
         stage.innerHTML = `<div class="mv-pl-err">${errorBox(e)}</div>`;
@@ -635,15 +499,16 @@ export function init(host) {
         if (ms) setTimeout(() => { el.hidden = true; }, ms);
       }
     }
-    // Subtitles: the Archive's subtitle file, converted to WebVTT by the API (archive.org doesn't allow the browser
-    // to read it directly), then attached to the video as a track.
-    async function toggleSubs(video, playId, s, btn, signal) {
+    // Subtitles: the Archive's subtitle file, converted to WebVTT by the API (archive.org doesn't let the browser
+    // read it directly), then attached to the video as a track.
+    async function toggleSubs(video, id, s, btn, signal) {
+      if (!video) return;
       const t = video.querySelector('track');
       if (t) { const on = t.track.mode !== 'showing'; t.track.mode = on ? 'showing' : 'hidden'; btn.setAttribute('aria-pressed', on); btn.classList.toggle('on', on); return; }
       if (!s) return;
       btn.disabled = true;
       try {
-        const b = await api(`/play/${encodeURIComponent(playId)}/subtitles/0`, { signal });
+        const b = await api(`/play/${encodeURIComponent(id)}/subtitles/0`, { signal });
         const vtt = String(b.data?.vtt || '');
         if (!vtt.startsWith('WEBVTT')) throw new Error();
         const tr = document.createElement('track');
@@ -666,12 +531,12 @@ export function init(host) {
       if (t.closest('[data-back]')) return back();
       const c = t.closest('[data-movie]'); if (c) return show({ name: 'movie', id: c.dataset.movie, from: ['movie', 'list'].includes(view.name) ? view.from : view.name });
     });
-    // A poster or photo that fails to load shows the title (or nothing) instead of a broken image.
+    // An image that fails to load shows the title instead of a broken image.
     root.addEventListener('error', e => {
       const img = e.target;
       if (img.tagName !== 'IMG') return;
       const c = img.closest('[data-movie]'), poster = img.closest('.mv-poster');
-      if (poster) poster.querySelector('img')?.replaceWith(Object.assign(document.createElement('span'), { className: 'mv-noimg', textContent: c?.title || img.alt.replace(/^Poster for /, '') || '' }));
+      if (poster) poster.querySelector('img')?.replaceWith(Object.assign(document.createElement('span'), { className: 'mv-noimg', textContent: c?.title || '' }));
       else img.remove();
     }, true);
     root.addEventListener('keydown', e => {
@@ -679,8 +544,8 @@ export function init(host) {
       if (e.key === '/' && !player && document.activeElement !== qIn && !/input|select|textarea/i.test(document.activeElement?.tagName || '')) { e.preventDefault(); qIn.focus(); }
     });
 
-    const startOf = a => (typeof a === 'string' && /^\d{1,9}$/.test(a) ? { name: 'movie', id: a, from: 'home' }
-      : { name: ['free', 'browse', 'watchlist', 'about'].includes(a) ? a : a === 'search' ? 'browse' : 'home' });
+    const startOf = a => (typeof a === 'string' && IDENT.test(a) && !['browse', 'watchlist', 'about', 'home', 'free', 'search'].includes(a) ? { name: 'movie', id: a, from: 'home' }
+      : { name: ['browse', 'watchlist', 'about'].includes(a) ? a : a === 'free' || a === 'search' ? 'browse' : 'home' });
     // Opening the app again while it's open (it's single-window) jumps to what was asked for.
     if (win) win.arg = a => { if (a) { player?.close(true); const v = startOf(a); v.name === 'movie' ? show(v) : tab(v.name); } };
     show(startOf(arg), true);
@@ -947,6 +812,35 @@ function injectCSS() {
  .mv-pad{padding-top:104px}
  .mv-dhero-in{padding-top:100px}
  .mv-dhero-in{grid-template-columns:1fr}.mv-hp{width:120px}
+}
+.mv-poster{aspect-ratio:180/124;background:#11131b}
+.mv-strip{grid-auto-columns:232px}
+.mv-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.mv-len{position:absolute;right:7px;bottom:7px;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.72);color:#e5e7eb;font:600 11px/1.3 var(--f)}
+.mv-prog{z-index:1}
+.mv-r small{color:var(--dim);font-size:.8em}
+.mv-slide-bg{filter:blur(34px) saturate(1.2) brightness(.7);transform:scale(1.25)!important}
+.mv-slide-frame{position:absolute;right:var(--pad);top:50%;width:min(46%,620px);aspect-ratio:180/124;object-fit:cover;transform:translateY(-55%);border-radius:14px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 30px 70px rgba(0,0,0,.6);image-rendering:auto}
+.mv-bill-shade{background:linear-gradient(90deg,rgba(11,12,18,.96) 0,rgba(11,12,18,.8) 32%,rgba(11,12,18,.15) 60%,transparent 100%),linear-gradient(0deg,var(--mvbg) 0,rgba(11,12,18,.3) 25%,transparent 45%)}
+.mv-bill-in{max-width:min(600px,48%)}
+.mv-bill-err{display:grid;align-content:center;min-height:200px}
+.mv-dbg{filter:blur(30px) saturate(1.2);transform:scale(1.2);opacity:.5}
+.mv-dhero-in{grid-template-columns:340px minmax(0,1fr)}
+.mv-hp.art .mv-poster{aspect-ratio:auto;max-height:520px;background:none}
+.mv-hp.art .mv-poster img{object-fit:contain;height:auto;max-height:520px}
+.mv-desc p{margin:0 0 .6em}
+.mv-clamp{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.mv-kw{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+@container (max-width:760px){
+ .mv-strip{grid-auto-columns:168px}
+ .mv-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+ .mv-slide-frame{display:none}
+ .mv-bill-in{max-width:none}
+ .mv-dhero-in{grid-template-columns:160px minmax(0,1fr)}
+}
+@container (max-width:480px){
+ .mv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mv-dhero-in{grid-template-columns:1fr}.mv-hp{width:min(260px,100%)}
 }
 @media (prefers-reduced-motion:reduce){.mv-app *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `;

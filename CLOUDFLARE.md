@@ -17,7 +17,7 @@ browser ──► Cloudflare Pages ──┬─ /, /ntp/*, icons, /arcade/*, /se
                                └─ everything else ─► _worker.js ─┬─ /p/*, /nimbus-proxy/*, /wisp/ ─► Render (server.js)
                                                                  ├─ any path requested by a proxied page (Referer under /p/) ─► Render
                                                                  ├─ /api/social/* ─► Worker nimbus-social (service binding SOCIAL)
-                                                                 ├─ /api/movies/* ─► Worker nimbus-movies (service binding MOVIES)
+                                                                 ├─ /api/movies/* ─► Nimbus Movies API, inside _worker.js (movies-api.js) ─► archive.org
                                                                  └─ anything else ─► static 404 (no Render wake-up)
 ```
 
@@ -25,8 +25,8 @@ Accounts, reviews, Nimbus Chat and Nimbus Multiplayer run on their own Worker (`
 Objects), not on Render. See [SOCIAL.md](SOCIAL.md) for setup. The `SOCIAL` binding in `wrangler.toml` stays
 commented out until that Worker is deployed, because Pages won't deploy with a binding to a missing Worker.
 
-The Nimbus Movies API runs on its own Worker too (`movies/`, with D1 and the edge cache). See [MOVIES.md](MOVIES.md).
-Its `MOVIES` binding is on; the `nimbus-movies` Worker must stay deployed, or Pages deploys will fail.
+The Nimbus Movies API runs inside the Pages worker itself (`cloudflare/movies-api.js`, built into `dist/_worker.js/`).
+It needs no binding, database or secret: its only source is the Internet Archive. See [MOVIES.md](MOVIES.md).
 
 ## Settings for the Cloudflare Pages project
 

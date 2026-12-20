@@ -672,7 +672,7 @@ const APPS={
 /* ---------- Nimbus Movies: loaded only when opened; data from the Nimbus Movies API (/api/movies); plays free films ---------- */
 let moviesP=null;
 function moviesApp(body,win,arg){body.innerHTML='<div style="display:grid;place-items:center;height:100%;color:var(--mu)">Loading…</div>';
- (moviesP||(moviesP=import('/movies/movies.js?v=2').then(m=>m.init({esc,toast,icon:I.movies})).catch(e=>{moviesP=null;throw e}))).then(M=>M.movies(body,win,arg))
+ (moviesP||(moviesP=import('/movies/movies.js?v=3').then(m=>m.init({esc,toast,icon:I.movies})).catch(e=>{moviesP=null;throw e}))).then(M=>M.movies(body,win,arg))
  .catch(()=>{body.innerHTML=`<div style="display:grid;place-items:center;height:100%;text-align:center;padding:24px"><div><b>Couldn't load Nimbus Movies</b><p style="color:var(--mu)">Check your connection, then close and reopen it.</p></div></div>`})}
 /* ---------- Nimbus social (accounts, reviews, chat, multiplayer): loaded only when used ---------- */
 let socialP=null;const BADGE={};
